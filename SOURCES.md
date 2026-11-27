@@ -1,0 +1,62 @@
+# Sources, Licenses & Corpus Provenance (`SOURCES.md`)
+
+This document tracks the provenance, licensing, and attribution requirements for all components referenced or used by **AharaLens – Ayurvedic Food Ingredient Intelligence**.
+
+> **Licensing Boundary**: The repository's [MIT `LICENSE`](LICENSE) applies **only** to the original application source code authored in this repository. Third-party dependencies, external AI models, classical textual editions, fonts, and external APIs remain governed by their respective licenses and terms.
+
+---
+
+## 1. Bundled Classical Ingredient & Concept Data (`server/data/classicalCorpus.ts`)
+
+### Current Status: `DEMO / UNVERIFIED`
+- **Bundled Ingredient Records**: `21` canonical entries (`haridra`, `shunthi`, `ardraka`, `jeeraka`, `maricha`, `ela`, `twak`, `dhanyaka`, `mishreya`, `amalaki`, `tulasi`, `ashwagandha`, `saindhava`, `guda`, `sharkara`, `madhu`, `ghrita`, `tila`, `godhuma`, `badama`, `draksha`).
+- **Bundled Citations**: `22` citation metadata records (`evidenceId` prefixed `demo_*`), all explicitly tagged:
+  - `corpusTier: 'demo-unverified'`
+  - `expertValidated: false`
+- **Educational Concept Cards**: `6` foundational concept summaries (`rasa`, `guna`, `virya`, `vipaka`, `dinacharya`, `ritucharya`).
+
+### Authorship & Copyright Safety
+- All English and Hindi summaries inside `server/data/classicalCorpus.ts` and `server/data/sampleProducts.ts` are **original, author-drafted placeholder educational summaries** written for application development and testing.
+- **No third-party copyrighted books, commercial translations, Sanskrit shloka corpora, or scraped databases are bundled in this repository.**
+- Section references (e.g., *Charaka Samhita, Sutrasthana Ch. 26 & 27*; *Bhavaprakasha Nighantu*; *Ashtanga Hridaya, Sutrasthana Ch. 1, 2, 9*) are factual bibliographic pointers only and are marked `DEMO / UNVERIFIED` until independently verified against primary scholarly editions.
+
+### Requirements Before Production Corpus Replacement
+Before changing any record to `corpusTier: 'verified-reference'` and `expertValidated: true`:
+1. Source primary Sanskrit texts and/or translations whose copyright status is verified (public domain, Creative Commons, or explicit written permission/license).
+2. Document exact edition, publisher/repository URL, verse/sutra reference, and license in this file.
+3. Have a qualified Ayurveda/Dravyaguna domain reviewer validate each entry's `Rasa`, `Guna`, `Virya`, `Vipaka`, and summary fidelity.
+
+---
+
+## 2. External AI & Verification Models (Not Bundled)
+
+| Asset | Purpose | Bundled? | Licensing & Attribution Notes |
+| --- | --- | --- | --- |
+| **`bharatgenai/AyurParam-2.9B`** | Core Ayurveda-specific inference model (called externally via `AYURPARAM_API_URL`) | **No** | Model weights are **not** included in this repository. Operators hosting an inference server must comply with the upstream `bharatgenai/AyurParam-2.9B` model card, license, and usage terms on Hugging Face. |
+| **Multilingual NLI Verifier** (`SEMANTIC_VERIFIER_URL`) | Reserved interface for independent semantic entailment verification (`server/services/semanticVerifierInterface.ts`) | **No** | Currently **unavailable** (stub returns `status: 'unavailable'`). When connected, verify the chosen NLI model's license and attribution requirements here. |
+| **External OCR Service** (`OCR_SERVICE_URL`) | Optional optical character recognition for packaged food label images (`server/services/ocrService.ts`) | **No** | Currently optional/unconnected in default setup. Operators connecting a third-party OCR provider must follow that provider's license and privacy terms. |
+
+---
+
+## 3. External APIs & Web Services
+
+| Service | Usage | License / Terms & Attribution |
+| --- | --- | --- |
+| **Open-Meteo Geocoding & Forecast API** (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) | Dynamic live lookup of city coordinates, ambient temperature, relative humidity, and weather codes in `server/services/weatherService.ts` | Open-Meteo free API data is provided under **CC BY 4.0** for non-commercial use (commercial API license required for commercial deployments). Required attribution: *"Weather data by Open-Meteo.com"*. No static weather snapshots are bundled. |
+| **Google Fonts** (`Fraunces`, `Plus Jakarta Sans`, `JetBrains Mono`, `Noto Sans Devanagari`) | Loaded via CDN `<link>` in `index.html` | Served under the **SIL Open Font License (OFL) 1.1** via Google Fonts CDN; font binaries are not bundled in the repository. |
+
+---
+
+## 4. Software Dependencies (`package.json`)
+
+The application relies on open-source npm packages installed at build/runtime (not vendored into source control):
+- **React & React DOM** (`react`, `react-dom`) — MIT License
+- **Vite & `@vitejs/plugin-react`** — MIT License
+- **Express** (`express`) — MIT License
+- **Tailwind CSS & `@tailwindcss/vite`** — MIT License
+- **Lucide React** (`lucide-react`) — ISC License
+- **Motion** (`motion`) — MIT License
+- **dotenv** — BSD-2-Clause License
+- **TypeScript** (`typescript`) — Apache-2.0 License
+- **tsx**, **esbuild**, **autoprefixer** — MIT License
+- **`@google/genai`** — Apache-2.0 License (present in `package.json` from initial template; **not imported or called** in application runtime, as `AyurParam-2.9B` is the required Ayurveda model).

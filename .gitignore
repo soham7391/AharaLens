@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+
+# Build & generated artifacts
+build/
+dist/
+coverage/
+server.js
+.vite/
+*.tsbuildinfo
+
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+*secrets*.json
+
+# Private runtime user data, profiles, and local state
+.data/
+app-state.json
+*.sqlite
+*.db
+
+# Uploaded images & temporary media
+uploads/
+tmp/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.heic
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# External model weights & checkpoints (never commit weights)
+models/
+weights/
+checkpoints/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.h5
+
+# OS files
+.DS_Store
+Thumbs.db

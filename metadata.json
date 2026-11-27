@@ -1,0 +1,6 @@
+{
+  "name": "Dravya — Ayurvedic Ingredient Intelligence",
+  "description": "Mobile-first Ayurvedic food ingredient intelligence and seasonal wellness literacy platform powered by AyurParam-2.9B.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}

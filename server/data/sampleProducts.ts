@@ -1,0 +1,72 @@
+import type { SampleProductPreset } from '../../src/types/ayurveda.ts';
+
+export const SAMPLE_PRODUCT_PRESETS: SampleProductPreset[] = [
+  {
+    id: 'sample_turmeric_ginger_tea',
+    productName: 'Spiced Turmeric & Ginger Herbal Infusion',
+    productNameHi: 'हल्दी व अदरक हर्बल चाय',
+    brand: 'Sample Pantry Label',
+    category: 'Herbal Beverage',
+    categoryHi: 'हर्बल पेय',
+    frontLabelText: 'SPICED TURMERIC & GINGER HERBAL INFUSION — Caffeine-Free Botanical Blend',
+    backIngredientText:
+      'Ingredients: Organic Turmeric Root (38%), Dry Ginger (26%), Green Cardamom (12%), Cinnamon Bark (10%), Black Pepper (6%), Holy Basil / Tulsi (8%).',
+    ingredients: [
+      'Turmeric Root (Curcuma longa)',
+      'Dry Ginger (Zingiber officinale)',
+      'Green Cardamom',
+      'Cinnamon Bark',
+      'Black Pepper',
+      'Holy Basil (Tulsi)',
+    ],
+    note: 'Demonstrates matched classical botanicals with warming/cooling spice interplay.',
+    noteHi: 'शास्त्रीय मसालों और जड़ी-बूटियों के उष्ण-शीत संतुलन का उदाहरण।',
+  },
+  {
+    id: 'sample_masala_oats',
+    productName: 'Instant Spiced Masala Oats Cup',
+    productNameHi: 'मसाला ओट्स कप (पैकेटबंद)',
+    brand: 'Sample Pantry Label',
+    category: 'Packaged Savory Meal',
+    categoryHi: 'पैकेटबंद नमकीन आहार',
+    frontLabelText: 'INSTANT MASALA OATS — Ready in 3 Minutes',
+    backIngredientText:
+      'Ingredients: Rolled Oats (68%), Maltodextrin, Edible Salt, Dehydrated Onion, Cumin Powder (2.1%), Turmeric Powder (1.2%), Coriander Powder, Refined Palmolein Oil, Citric Acid (INS 330), Soy Lecithin.',
+    ingredients: [
+      'Rolled Oats',
+      'Maltodextrin',
+      'Edible Salt',
+      'Dehydrated Onion',
+      'Cumin Powder',
+      'Turmeric Powder',
+      'Coriander Powder',
+      'Refined Palmolein Oil',
+      'Citric Acid (INS 330)',
+      'Soy Lecithin',
+    ],
+    note: 'Demonstrates mixed ingredients: culinary spices with classical records alongside modern additives with no classical entry, plus a Soy allergen check.',
+    noteHi: 'मसालों के साथ आधुनिक योजकों (माल्टोडेक्सट्रिन, INS 330) और सोया एलर्जी जांच का उदाहरण।',
+  },
+  {
+    id: 'sample_cardamom_biscuits',
+    productName: 'Whole Wheat Cardamom & Jaggery Cookies',
+    productNameHi: 'आटा इलायची व गुड़ बिस्कुट',
+    brand: 'Sample Pantry Label',
+    category: 'Baked Snack',
+    categoryHi: 'बेकरी स्नैक',
+    frontLabelText: 'ARTISANAL ATTA ELAICHI COOKIES — Sweetened with Jaggery',
+    backIngredientText:
+      'Ingredients: Whole Wheat Flour (Atta) (52%), Cane Jaggery (21%), Cow Ghee (Clarified Butter) (16%), Roasted Almonds (6%), Green Cardamom (2.5%), Fennel Seeds (1.5%), Rock Salt.',
+    ingredients: [
+      'Whole Wheat Flour (Atta)',
+      'Cane Jaggery',
+      'Cow Ghee (Clarified Butter)',
+      'Roasted Almonds',
+      'Green Cardamom',
+      'Fennel Seeds',
+      'Rock Salt',
+    ],
+    note: 'Demonstrates gluten, dairy (ghee), and tree nut (almond) allergen alerts alongside traditional ingredients.',
+    noteHi: 'ग्लूटेन, डेयरी (घी) और ट्री नट (बादाम) एलर्जी चेतावनी का उदाहरण।',
+  },
+];

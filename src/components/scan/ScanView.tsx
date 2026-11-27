@@ -1,0 +1,667 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  CheckSquare,
+  FileSearch,
+  Loader2,
+  Plus,
+  Square,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import type { AppStrings } from '../../i18n/translations';
+import { api } from '../../services/api';
+import type {
+  EditableIngredient,
+  Language,
+  SampleProductPreset,
+  ScanAnalysisReport,
+} from '../../types/ayurveda';
+
+interface ScanViewProps {
+  language: Language;
+  samples: SampleProductPreset[];
+  strings: AppStrings;
+  onAnalysisComplete: (report: ScanAnalysisReport) => void;
+}
+
+type LabelSlot = 'front' | 'back';
+
+export function ScanView({
+  language,
+  samples,
+  strings,
+  onAnalysisComplete,
+}: ScanViewProps) {
+  const isHi = language === 'hi';
+
+  const [frontImage, setFrontImage] = useState<string | null>(null);
+  const [backImage, setBackImage] = useState<string | null>(null);
+  const [productName, setProductName] = useState('');
+  const [rawTextFallback, setRawTextFallback] = useState('');
+  const [sourceType, setSourceType] = useState<'camera_upload' | 'sample_preset' | 'manual_entry'>('manual_entry');
+
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrStageText, setOcrStageText] = useState('');
+  const [ocrWarnings, setOcrWarnings] = useState<string[]>([]);
+  const [rawExtractedPreview, setRawExtractedPreview] = useState('');
+
+  const [ingredients, setIngredients] = useState<EditableIngredient[]>([]);
+  const [newIngredientInput, setNewIngredientInput] = useState('');
+  const [userConfirmed, setUserConfirmed] = useState(false);
+
+  const [analyzing, setAnalyzing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Webcam capture modal state
+  const [cameraTarget, setCameraTarget] = useState<LabelSlot | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const frontInputRef = useRef<HTMLInputElement | null>(null);
+  const backInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
+
+  const stopCameraStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraTarget(null);
+    setCameraError(null);
+  };
+
+  const openWebcam = async (slot: LabelSlot) => {
+    setCameraError(null);
+    setCameraTarget(slot);
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraError(
+        isHi
+          ? 'इस ब्राउज़र में लाइव कैमरा उपलब्ध नहीं है। कृपया छवि अपलोड बटन का उपयोग करें।'
+          : 'Live camera preview is unavailable in this browser context. Please use Upload image instead.'
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch {
+      setCameraError(
+        isHi
+          ? 'कैमरा अनुमति नहीं मिली। कृपया छवि अपलोड बटन से फोटो चुनें।'
+          : 'Camera permission was not granted. You can upload a saved label photo instead.'
+      );
+    }
+  };
+
+  const captureFromWebcam = () => {
+    if (!videoRef.current || !cameraTarget) return;
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 960;
+    canvas.height = video.videoHeight || 720;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    if (cameraTarget === 'front') {
+      setFrontImage(dataUrl);
+    } else {
+      setBackImage(dataUrl);
+    }
+    setSourceType('camera_upload');
+    stopCameraStream();
+  };
+
+  const handleFileUpload = (slot: LabelSlot, file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        if (slot === 'front') setFrontImage(reader.result);
+        else setBackImage(reader.result);
+        setSourceType('camera_upload');
+        setErrorMsg(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const runOcrSequence = async (opts: {
+    sampleId?: string;
+    useUploadedOrText?: boolean;
+  }) => {
+    setErrorMsg(null);
+    setOcrWarnings([]);
+    setUserConfirmed(false);
+    setOcrLoading(true);
+    setOcrProgress(18);
+    setOcrStageText(isHi ? 'लेबल छवि तैयार हो रही है...' : 'Preparing label input...');
+
+    const stageTimer1 = window.setTimeout(() => {
+      setOcrProgress(55);
+      setOcrStageText(isHi ? 'सामग्री पैनल पढ़ा जा रहा है...' : 'Reading ingredient panel...');
+    }, 220);
+
+    const stageTimer2 = window.setTimeout(() => {
+      setOcrProgress(84);
+      setOcrStageText(isHi ? 'सामग्री नाम अलग किए जा रहे हैं...' : 'Normalizing extracted tokens...');
+    }, 460);
+
+    try {
+      const response = await api.extractOcr({
+        sampleId: opts.sampleId,
+        frontImageBase64: opts.useUploadedOrText ? frontImage ?? undefined : undefined,
+        backImageBase64: opts.useUploadedOrText ? backImage ?? undefined : undefined,
+        rawTextFallback: opts.useUploadedOrText ? rawTextFallback : undefined,
+        productNameHint: productName || undefined,
+      });
+
+      window.clearTimeout(stageTimer1);
+      window.clearTimeout(stageTimer2);
+      setOcrProgress(100);
+      setOcrStageText(isHi ? 'निष्कर्षण पूर्ण' : 'Extraction complete');
+
+      if (opts.sampleId) {
+        setSourceType('sample_preset');
+        setFrontImage(null);
+        setBackImage(null);
+        const matchedSample = samples.find((s) => s.id === opts.sampleId);
+        setRawTextFallback(matchedSample?.backIngredientText ?? '');
+        setProductName(
+          isHi && matchedSample ? matchedSample.productNameHi : response.detectedProductName
+        );
+      } else {
+        if (!productName.trim() && response.detectedProductName) {
+          setProductName(response.detectedProductName);
+        }
+        setSourceType(frontImage || backImage ? 'camera_upload' : 'manual_entry');
+      }
+
+      setRawExtractedPreview(response.rawExtractedText);
+      setIngredients(response.ingredients);
+      setOcrWarnings(isHi ? response.warningsHi : response.warnings);
+    } catch (err) {
+      window.clearTimeout(stageTimer1);
+      window.clearTimeout(stageTimer2);
+      setErrorMsg(err instanceof Error ? err.message : 'OCR failed');
+    } finally {
+      window.setTimeout(() => setOcrLoading(false), 200);
+    }
+  };
+
+  const handleUpdateIngredient = (id: string, value: string) => {
+    setUserConfirmed(false);
+    setIngredients((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, rawText: value, normalizedName: value } : item
+      )
+    );
+  };
+
+  const handleDeleteIngredient = (id: string) => {
+    setUserConfirmed(false);
+    setIngredients((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleAddIngredient = () => {
+    const trimmed = newIngredientInput.trim();
+    if (!trimmed) return;
+    setUserConfirmed(false);
+    setIngredients((prev) => [
+      ...prev,
+      {
+        id: `manual_${Date.now()}_${prev.length}`,
+        rawText: trimmed,
+        normalizedName: trimmed,
+        source: 'manual',
+      },
+    ]);
+    setNewIngredientInput('');
+  };
+
+  const handleAnalyzeConfirmed = async () => {
+    const cleaned = ingredients.map((i) => i.rawText.trim()).filter(Boolean);
+    if (cleaned.length === 0 || !userConfirmed) return;
+
+    setErrorMsg(null);
+    setAnalyzing(true);
+    try {
+      const report = await api.analyzeConfirmedIngredients({
+        productName: productName.trim() || (isHi ? 'पैकेटबंद उत्पाद' : 'Packaged Food Product'),
+        confirmedIngredients: cleaned,
+        userConfirmed: true,
+        language,
+        sourceType,
+      });
+      onAnalysisComplete(report);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Analysis failed');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const hasValidIngredients = ingredients.some((i) => i.rawText.trim().length > 0);
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-2 max-w-3xl">
+        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1C261F]">
+          {strings.scan.title}
+        </h1>
+        <p className="text-sm md:text-[15px] text-[#4A584E] leading-relaxed">
+          {strings.scan.subtitle}
+        </p>
+      </div>
+
+      {/* Sample Packaged Label Presets */}
+      <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-[#1C261F]">{strings.scan.samplesTitle}</h2>
+          <p className="text-xs text-[#526056] mt-0.5">{strings.scan.samplesSubtitle}</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {samples.map((sample) => (
+            <button
+              key={sample.id}
+              type="button"
+              disabled={ocrLoading || analyzing}
+              onClick={() => runOcrSequence({ sampleId: sample.id })}
+              className="text-left p-4 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] hover:bg-[#EEF3EE] hover:border-[#BFD1C2] transition-colors flex flex-col justify-between gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-[#265338]">
+                  {isHi ? sample.categoryHi : sample.category} · Demo Sample
+                </p>
+                <p className="text-sm font-semibold text-[#1C261F]">
+                  {isHi ? sample.productNameHi : sample.productName}
+                </p>
+              </div>
+              <p className="text-xs text-[#526056] leading-relaxed">
+                {isHi ? sample.noteHi : sample.note}
+              </p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Main Split: Upload / Capture & OCR Editor */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Image Capture + Raw Text */}
+        <section className="lg:col-span-5 bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-5">
+          {/* Front & Back Label Image Slots */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+            {/* Front Label */}
+            <div className="p-4 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#1C261F]">
+                    {strings.scan.frontLabelTitle}
+                  </h3>
+                  <p className="text-xs text-[#526056]">{strings.scan.frontLabelHint}</p>
+                </div>
+                {frontImage && (
+                  <button
+                    type="button"
+                    onClick={() => setFrontImage(null)}
+                    className="text-xs font-medium text-[#6B766E] hover:text-[#9A3412] cursor-pointer"
+                  >
+                    {strings.scan.removeImage}
+                  </button>
+                )}
+              </div>
+
+              {frontImage && (
+                <img
+                  src={frontImage}
+                  alt="Uploaded front product label"
+                  className="w-full h-36 object-cover rounded-lg border border-[#E2DFD5]"
+                />
+              )}
+
+              <input
+                ref={frontInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleFileUpload('front', e.target.files?.[0])}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => frontInputRef.current?.click()}
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{strings.scan.uploadBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openWebcam('front')}
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{strings.scan.cameraBtn}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Back / Ingredient Panel */}
+            <div className="p-4 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#1C261F]">
+                    {strings.scan.backLabelTitle}
+                  </h3>
+                  <p className="text-xs text-[#526056]">{strings.scan.backLabelHint}</p>
+                </div>
+                {backImage && (
+                  <button
+                    type="button"
+                    onClick={() => setBackImage(null)}
+                    className="text-xs font-medium text-[#6B766E] hover:text-[#9A3412] cursor-pointer"
+                  >
+                    {strings.scan.removeImage}
+                  </button>
+                )}
+              </div>
+
+              {backImage && (
+                <img
+                  src={backImage}
+                  alt="Uploaded ingredient panel"
+                  className="w-full h-36 object-cover rounded-lg border border-[#E2DFD5]"
+                />
+              )}
+
+              <input
+                ref={backInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleFileUpload('back', e.target.files?.[0])}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => backInputRef.current?.click()}
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{strings.scan.uploadBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openWebcam('back')}
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{strings.scan.cameraBtn}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Product Name */}
+          <div className="space-y-1.5">
+            <label htmlFor="product-name-input" className="block text-xs font-semibold text-[#1C261F]">
+              {strings.scan.productNameLabel}
+            </label>
+            <input
+              id="product-name-input"
+              type="text"
+              value={productName}
+              onChange={(e) => setProductName(e.target.value)}
+              placeholder={strings.scan.productNamePlaceholder}
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+            />
+          </div>
+
+          {/* Optional Paste Text Fallback */}
+          <div className="space-y-1.5">
+            <label htmlFor="raw-ingredients-textarea" className="block text-xs font-semibold text-[#1C261F]">
+              {strings.scan.pasteTextLabel}
+            </label>
+            <textarea
+              id="raw-ingredients-textarea"
+              rows={3}
+              value={rawTextFallback}
+              onChange={(e) => setRawTextFallback(e.target.value)}
+              placeholder={strings.scan.pasteTextPlaceholder}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={ocrLoading || (!frontImage && !backImage && !rawTextFallback.trim())}
+            onClick={() => runOcrSequence({ useUploadedOrText: true })}
+            className="w-full min-h-[46px] px-4 py-2.5 bg-[#EEF3EE] hover:bg-[#E1EBE2] disabled:opacity-50 text-[#265338] text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            {ocrLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileSearch className="w-4 h-4" />
+            )}
+            <span>{strings.scan.extractBtn}</span>
+          </button>
+
+          {/* OCR Progress Bar */}
+          {(ocrLoading || ocrProgress > 0) && (
+            <div className="space-y-1.5 pt-1" aria-live="polite">
+              <div className="flex items-center justify-between text-xs text-[#4A584E]">
+                <span>{ocrStageText || strings.scan.progressLabel}</span>
+                <span className="font-mono-tabular">{ocrProgress}%</span>
+              </div>
+              <div className="w-full h-2 bg-[#ECEAE2] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#265338] transition-all duration-200"
+                  style={{ width: `${ocrProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Right Column: Extracted Ingredient Review & Confirmation */}
+        <section className="lg:col-span-7 bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-5">
+          <div className="space-y-1">
+            <h2 className="font-display text-xl font-semibold text-[#1C261F]">
+              {strings.scan.extractedTitle}
+            </h2>
+            <p className="text-xs md:text-sm text-[#4A584E]">{strings.scan.extractedSubtitle}</p>
+          </div>
+
+          {ocrWarnings.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#FDF7EC] border border-[#EBD5AA] text-xs text-[#78470F] space-y-1">
+              {ocrWarnings.map((w, idx) => (
+                <p key={idx}>{w}</p>
+              ))}
+            </div>
+          )}
+
+          {rawExtractedPreview && (
+            <details className="text-xs text-[#526056] bg-[#FAF9F5] rounded-xl border border-[#E2DFD5] px-3.5 py-2.5">
+              <summary className="cursor-pointer font-medium text-[#1C261F]">
+                {isHi ? 'कच्चा लेबल पाठ देखें' : 'View raw extracted label text'}
+              </summary>
+              <p className="mt-2 whitespace-pre-wrap leading-relaxed font-mono-tabular text-[11px]">
+                {rawExtractedPreview}
+              </p>
+            </details>
+          )}
+
+          {/* Editable Ingredient List */}
+          {ingredients.length === 0 ? (
+            <div className="p-6 rounded-xl border border-dashed border-[#D8D4C8] bg-[#FAF9F5] text-sm text-[#526056]">
+              {strings.scan.emptyIngredients}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {ingredients.map((item, idx) => (
+                <div key={item.id} className="flex items-center gap-2">
+                  <span className="w-6 text-right text-xs text-[#6B766E] font-mono-tabular shrink-0">
+                    {idx + 1}.
+                  </span>
+                  <input
+                    type="text"
+                    value={item.rawText}
+                    onChange={(e) => handleUpdateIngredient(item.id, e.target.value)}
+                    aria-label={`Ingredient ${idx + 1}`}
+                    className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-[#FAF9F5] focus:bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteIngredient(item.id)}
+                    aria-label={`Remove ${item.rawText}`}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#6B766E] hover:text-[#9A3412] hover:bg-[#FAF3F0] transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add Ingredient Row */}
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="text"
+              value={newIngredientInput}
+              onChange={(e) => setNewIngredientInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddIngredient();
+                }
+              }}
+              placeholder={strings.scan.addIngredientPlaceholder}
+              className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+            />
+            <button
+              type="button"
+              onClick={handleAddIngredient}
+              className="min-h-[44px] px-4 py-2 bg-[#EFECE3] hover:bg-[#E4E0D3] text-[#1C261F] text-sm font-medium rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{strings.scan.addIngredientBtn}</span>
+            </button>
+          </div>
+
+          {/* Mandatory User Confirmation Gate */}
+          <div className="pt-3 border-t border-[#ECEAE2] space-y-4">
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={userConfirmed}
+              disabled={!hasValidIngredients}
+              onClick={() => setUserConfirmed((prev) => !prev)}
+              className="w-full text-left flex items-start gap-3 p-3.5 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] hover:bg-[#F3F1EA] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {userConfirmed ? (
+                <CheckSquare className="w-5 h-5 text-[#265338] shrink-0 mt-0.5" />
+              ) : (
+                <Square className="w-5 h-5 text-[#6B766E] shrink-0 mt-0.5" />
+              )}
+              <span className="text-xs md:text-sm text-[#1C261F] leading-relaxed">
+                {strings.scan.confirmCheckbox}
+              </span>
+            </button>
+
+            {errorMsg && (
+              <p role="alert" className="text-xs font-medium text-[#9A3412]">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={!hasValidIngredients || !userConfirmed || analyzing}
+              onClick={handleAnalyzeConfirmed}
+              className="w-full min-h-[48px] px-5 py-3 bg-[#265338] hover:bg-[#1D402B] disabled:bg-[#9FB1A5] text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            >
+              {analyzing && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{analyzing ? strings.scan.analyzingBtn : strings.scan.analyzeBtn}</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Camera Capture Modal */}
+      {cameraTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={strings.scan.cameraModalTitle}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl border border-[#E2DFD5] max-w-lg w-full p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[#1C261F]">
+                {strings.scan.cameraModalTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={stopCameraStream}
+                aria-label={strings.scan.closeCamera}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526056] hover:bg-[#F3F1EA] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {cameraError ? (
+              <p className="text-sm text-[#9A3412] bg-[#FDF2EE] p-4 rounded-xl">{cameraError}</p>
+            ) : (
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-64 bg-black rounded-xl object-cover"
+              />
+            )}
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={stopCameraStream}
+                className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#526056] hover:text-[#1C261F] rounded-xl cursor-pointer"
+              >
+                {strings.scan.closeCamera}
+              </button>
+              {!cameraError && (
+                <button
+                  type="button"
+                  onClick={captureFromWebcam}
+                  className="min-h-[44px] px-5 py-2 bg-[#265338] hover:bg-[#1D402B] text-white text-sm font-semibold rounded-xl cursor-pointer"
+                >
+                  {strings.scan.capturePhoto}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
