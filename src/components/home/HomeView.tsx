@@ -1,11 +1,10 @@
-import { ArrowRight, BookOpen, Camera, CloudSun, Info, Trash2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Camera, CloudSun, Trash2 } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import type {
   Language,
   NavSection,
   RecentScanSummary,
   SeasonalContext,
-  SystemCapabilities,
 } from '../../types/ayurveda';
 
 interface HomeViewProps {
@@ -16,7 +15,6 @@ interface HomeViewProps {
   onDeleteScan: (scanId: string) => void;
   recentScans: RecentScanSummary[];
   seasonalContext: SeasonalContext | null;
-  capabilities: SystemCapabilities | null;
   strings: AppStrings;
 }
 
@@ -28,23 +26,9 @@ export function HomeView({
   onDeleteScan,
   recentScans,
   seasonalContext,
-  capabilities,
   strings,
 }: HomeViewProps) {
   const isHi = language === 'hi';
-  const ayurMode = capabilities?.ayurParamMode ?? 'demo';
-  const bannerTitle =
-    ayurMode === 'misconfigured'
-      ? strings.home.misconfiguredBannerTitle
-      : ayurMode === 'live'
-      ? strings.home.liveBannerTitle
-      : strings.home.demoBannerTitle;
-  const bannerBody =
-    ayurMode === 'misconfigured'
-      ? strings.home.misconfiguredBannerBody
-      : ayurMode === 'live'
-      ? strings.home.liveBannerBody
-      : strings.home.demoBannerBody;
 
   const formatScanDate = (iso: string) => {
     try {
@@ -61,75 +45,50 @@ export function HomeView({
 
   return (
     <div className="space-y-8">
-      {/* Language Bar & Mode Notice */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E2DFD5]">
-        <div className="flex items-start gap-2.5 text-xs text-[#4A584E] max-w-2xl">
-          <Info className="w-4 h-4 text-[#265338] shrink-0 mt-0.5" />
-          <div>
-            <span className="font-semibold text-[#1C261F]">{bannerTitle}</span>
-            <span aria-hidden="true"> · </span>
-            <span>{bannerBody}</span>
-            {capabilities && (
-              <span className="block mt-0.5 text-[11px] text-[#526056]">
-                {isHi ? 'कोष:' : 'Corpus:'}{' '}
-                {capabilities.corpusStatus === 'verified-corpus'
-                  ? 'Verified Corpus'
-                  : 'DEMO / UNVERIFIED'}
-                {' · '}
-                {isHi ? 'अर्थ-सत्यापन (NLI):' : 'Semantic NLI:'}{' '}
-                {capabilities.semanticVerificationStatus === 'available'
-                  ? 'Available'
-                  : 'Unavailable (deterministic ID verification only)'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* English / Hindi Language Selector */}
-        <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
-          <span className="text-xs font-medium text-[#526056]">{strings.home.languageLabel}:</span>
-          <div
-            role="group"
-            aria-label={strings.home.languageLabel}
-            className="inline-flex p-1 bg-[#EFECE3] rounded-xl border border-[#E2DFD5]"
+      {/* Language Selector Bar */}
+      <div className="flex items-center justify-end gap-2 pb-4 border-b border-[#EBC7DB]">
+        <span className="text-xs font-medium text-[#634B59]">{strings.home.languageLabel}:</span>
+        <div
+          role="group"
+          aria-label={strings.home.languageLabel}
+          className="inline-flex p-1 bg-gradient-to-r from-[#FCEBF4] to-[#F7D7EA] rounded-xl border border-[#EBC7DB]"
+        >
+          <button
+            type="button"
+            onClick={() => onLanguageChange('en')}
+            className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-lg transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+              language === 'en'
+                ? 'bg-white text-[#6D0B42] shadow-xs'
+                : 'text-[#634B59] hover:text-[#5A0736]'
+            }`}
           >
-            <button
-              type="button"
-              onClick={() => onLanguageChange('en')}
-              className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                language === 'en'
-                  ? 'bg-white text-[#1C261F] shadow-xs'
-                  : 'text-[#526056] hover:text-[#1C261F]'
-              }`}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => onLanguageChange('hi')}
-              className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                language === 'hi'
-                  ? 'bg-white text-[#1C261F] shadow-xs'
-                  : 'text-[#526056] hover:text-[#1C261F]'
-              }`}
-            >
-              हिन्दी
-            </button>
-          </div>
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => onLanguageChange('hi')}
+            className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-lg transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+              language === 'hi'
+                ? 'bg-white text-[#6D0B42] shadow-xs'
+                : 'text-[#634B59] hover:text-[#5A0736]'
+            }`}
+          >
+            हिन्दी
+          </button>
         </div>
       </div>
 
       {/* Hero + Seasonal Learning Card Grid */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2DFD5] p-6 md:p-8 flex flex-col justify-between gap-6">
+        <div className="lg:col-span-7 bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-6 md:p-8 flex flex-col justify-between gap-6 shadow-sm shadow-[#830E50]/5 transition-all duration-200 hover:shadow-md hover:shadow-[#830E50]/10">
           <div className="space-y-3">
-            <p className="text-xs font-semibold tracking-wide text-[#265338]">
+            <p className="text-xs font-semibold tracking-wide text-[#830E50]">
               {strings.home.kicker}
             </p>
-            <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-[#1C261F] text-balance leading-[1.15]">
+            <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-[#1F1219] text-balance leading-[1.15]">
               {strings.home.headline}
             </h1>
-            <p className="text-[15px] leading-relaxed text-[#4A584E] max-w-2xl">
+            <p className="text-[15px] leading-relaxed text-[#4A3542] max-w-2xl">
               {strings.home.subheadline}
             </p>
           </div>
@@ -138,7 +97,7 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onNavigate('scan')}
-              className="min-h-[48px] px-5 py-3 bg-[#265338] hover:bg-[#1D402B] text-white text-sm font-semibold rounded-xl inline-flex items-center gap-2.5 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#265338]"
+              className="min-h-[48px] px-5 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center gap-2.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A21464]"
             >
               <Camera className="w-4 h-4" />
               <span>{strings.home.primaryCta}</span>
@@ -147,7 +106,7 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onNavigate('learn')}
-              className="min-h-[48px] px-4 py-3 bg-[#EEF3EE] hover:bg-[#E1EBE2] text-[#265338] text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#265338]"
+              className="min-h-[48px] px-4 py-3 bg-gradient-to-br from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] text-[#6D0B42] border border-[#EBC7DB] text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A21464]"
             >
               <BookOpen className="w-4 h-4" />
               <span>{strings.home.secondaryCta}</span>
@@ -156,22 +115,22 @@ export function HomeView({
         </div>
 
         {/* Small Seasonal Wellness Learning Card */}
-        <div className="lg:col-span-5 bg-[#EEF3EE] rounded-2xl border border-[#D8E2D9] p-6 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-5 bg-gradient-to-br from-[#5A0736] via-[#7E0D4D] to-[#A21464] text-white rounded-2xl border border-[#830E50]/40 p-6 flex flex-col justify-between gap-5 shadow-md shadow-[#6D0B42]/20 transition-all duration-200 hover:scale-[1.015] hover:shadow-lg hover:shadow-[#6D0B42]/25">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-[#265338]">
+              <span className="text-xs font-semibold text-[#FCDDEC]">
                 {strings.home.seasonalCardTitle}
               </span>
-              <CloudSun className="w-5 h-5 text-[#265338]" />
+              <CloudSun className="w-5 h-5 text-[#FCDDEC]" />
             </div>
 
             {seasonalContext ? (
               <>
                 <div>
-                  <h2 className="font-display text-xl font-semibold text-[#1C261F]">
+                  <h2 className="font-display text-xl font-semibold text-white">
                     {isHi ? seasonalContext.rituNameHi : seasonalContext.rituName}
                   </h2>
-                  <p className="text-xs text-[#4A584E] mt-1 font-mono-tabular">
+                  <p className="text-xs text-[#F9D5E8] mt-1 font-mono-tabular">
                     {seasonalContext.cityRegion}
                     {seasonalContext.temperatureC !== null
                       ? ` · ${seasonalContext.temperatureC}°C`
@@ -182,12 +141,12 @@ export function HomeView({
                   </p>
                 </div>
 
-                <p className="text-sm leading-relaxed text-[#334237]">
+                <p className="text-sm leading-relaxed text-[#FFF5FA]">
                   {isHi ? seasonalContext.rituSummaryHi : seasonalContext.rituSummary}
                 </p>
               </>
             ) : (
-              <p className="text-sm text-[#4A584E]">
+              <p className="text-sm text-[#FFF5FA]">
                 {isHi
                   ? 'AharaLens स्थानीय मौसम और ऋतु संदर्भ लोड हो रहा है...'
                   : 'Loading AharaLens local weather and Ritu context...'}
@@ -198,7 +157,7 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onNavigate('learn')}
-            className="min-h-[44px] self-start inline-flex items-center gap-1.5 text-sm font-semibold text-[#265338] hover:text-[#1D402B] cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 self-start inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-white/15 hover:bg-white/25 rounded-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
           >
             <span>{strings.home.seasonalLearnCta}</span>
             <ArrowRight className="w-4 h-4" />
@@ -208,21 +167,21 @@ export function HomeView({
 
       {/* How the Platform Works */}
       <section className="space-y-4">
-        <h2 className="font-display text-xl font-semibold text-[#1C261F]">
+        <h2 className="font-display text-xl font-semibold text-[#1F1219]">
           {strings.home.howItWorksTitle}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl border border-[#E2DFD5] p-5 space-y-2">
-            <h3 className="text-sm font-semibold text-[#1C261F]">{strings.home.step1Title}</h3>
-            <p className="text-sm leading-relaxed text-[#4A584E]">{strings.home.step1Body}</p>
+          <div className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/75 rounded-2xl border border-[#EBC7DB] p-5 space-y-2 transition-all duration-200 hover:scale-[1.02] hover:border-[#D89EC0] hover:shadow-md hover:shadow-[#830E50]/10">
+            <h3 className="text-sm font-semibold text-[#6D0B42]">{strings.home.step1Title}</h3>
+            <p className="text-sm leading-relaxed text-[#4A3542]">{strings.home.step1Body}</p>
           </div>
-          <div className="bg-white rounded-2xl border border-[#E2DFD5] p-5 space-y-2">
-            <h3 className="text-sm font-semibold text-[#1C261F]">{strings.home.step2Title}</h3>
-            <p className="text-sm leading-relaxed text-[#4A584E]">{strings.home.step2Body}</p>
+          <div className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/75 rounded-2xl border border-[#EBC7DB] p-5 space-y-2 transition-all duration-200 hover:scale-[1.02] hover:border-[#D89EC0] hover:shadow-md hover:shadow-[#830E50]/10">
+            <h3 className="text-sm font-semibold text-[#6D0B42]">{strings.home.step2Title}</h3>
+            <p className="text-sm leading-relaxed text-[#4A3542]">{strings.home.step2Body}</p>
           </div>
-          <div className="bg-white rounded-2xl border border-[#E2DFD5] p-5 space-y-2">
-            <h3 className="text-sm font-semibold text-[#1C261F]">{strings.home.step3Title}</h3>
-            <p className="text-sm leading-relaxed text-[#4A584E]">{strings.home.step3Body}</p>
+          <div className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/75 rounded-2xl border border-[#EBC7DB] p-5 space-y-2 transition-all duration-200 hover:scale-[1.02] hover:border-[#D89EC0] hover:shadow-md hover:shadow-[#830E50]/10">
+            <h3 className="text-sm font-semibold text-[#6D0B42]">{strings.home.step3Title}</h3>
+            <p className="text-sm leading-relaxed text-[#4A3542]">{strings.home.step3Body}</p>
           </div>
         </div>
       </section>
@@ -230,14 +189,14 @@ export function HomeView({
       {/* Recently Scanned Products */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-4">
-          <h2 className="font-display text-xl font-semibold text-[#1C261F]">
+          <h2 className="font-display text-xl font-semibold text-[#1F1219]">
             {strings.home.recentScansTitle}
           </h2>
           {recentScans.length > 0 && (
             <button
               type="button"
               onClick={() => onNavigate('scan')}
-              className="text-xs font-semibold text-[#265338] hover:underline whitespace-nowrap cursor-pointer"
+              className="text-xs font-semibold text-[#830E50] hover:underline whitespace-nowrap transition-transform duration-200 hover:scale-[1.03] cursor-pointer"
             >
               {strings.home.primaryCta}
             </button>
@@ -245,39 +204,39 @@ export function HomeView({
         </div>
 
         {recentScans.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-[#E2DFD5] p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4]/75 rounded-2xl border border-[#EBC7DB] p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-[#1C261F]">
+              <h3 className="text-sm font-semibold text-[#1F1219]">
                 {strings.home.recentScansEmptyTitle}
               </h3>
-              <p className="text-sm text-[#4A584E] max-w-xl">
+              <p className="text-sm text-[#4A3542] max-w-xl">
                 {strings.home.recentScansEmptyBody}
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('scan')}
-              className="min-h-[44px] px-4 py-2 bg-[#EEF3EE] hover:bg-[#E1EBE2] text-[#265338] text-sm font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 bg-gradient-to-br from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {strings.home.primaryCta}
             </button>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-[#E2DFD5] divide-y divide-[#ECEAE2]">
+          <div className="bg-gradient-to-b from-white to-[#FFF9FC] rounded-2xl border border-[#EBC7DB] divide-y divide-[#F2DFEA] overflow-hidden">
             {recentScans.map((scan) => (
               <div
                 key={scan.id}
-                className="p-4 md:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-4 md:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors duration-200 hover:bg-[#FDF2F8]/80"
               >
                 <div className="space-y-1 min-w-0">
                   <button
                     type="button"
                     onClick={() => onOpenScanReport(scan.id)}
-                    className="text-left text-sm font-semibold text-[#1C261F] hover:text-[#265338] truncate block max-w-full cursor-pointer"
+                    className="text-left text-sm font-semibold text-[#1F1219] hover:text-[#830E50] truncate block max-w-full transition-transform duration-200 hover:scale-[1.01] origin-left cursor-pointer"
                   >
                     {scan.productName}
                   </button>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#526056] font-mono-tabular">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#634B59] font-mono-tabular">
                     <span>{formatScanDate(scan.createdAt)}</span>
                     <span aria-hidden="true">·</span>
                     <span>
@@ -290,13 +249,13 @@ export function HomeView({
                     {scan.alertCount > 0 && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#9A5B13] font-semibold">
+                        <span className="text-[#92400E] font-semibold">
                           {scan.alertCount} {strings.home.alertsUnit}
                         </span>
                       </>
                     )}
                     <span aria-hidden="true">·</span>
-                    <span>{scan.runtimeMode === 'live' ? 'AyurParam-2.9B' : 'Demo Mode'}</span>
+                    <span>{scan.runtimeMode === 'live' ? 'AyurParam-2.9B' : 'Reference Summary'}</span>
                   </div>
                 </div>
 
@@ -304,7 +263,7 @@ export function HomeView({
                   <button
                     type="button"
                     onClick={() => onOpenScanReport(scan.id)}
-                    className="min-h-[40px] px-3.5 py-2 text-xs font-semibold text-[#265338] bg-[#EEF3EE] hover:bg-[#E1EBE2] rounded-lg whitespace-nowrap cursor-pointer"
+                    className="min-h-[40px] px-3.5 py-2 text-xs font-semibold text-[#6D0B42] bg-gradient-to-r from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] border border-[#EBC7DB] rounded-lg transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] whitespace-nowrap cursor-pointer"
                   >
                     {strings.home.viewReport}
                   </button>
@@ -312,7 +271,7 @@ export function HomeView({
                     type="button"
                     onClick={() => onDeleteScan(scan.id)}
                     aria-label={`Delete ${scan.productName}`}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[#6B766E] hover:text-[#9A3412] rounded-lg hover:bg-[#F5F2EB] cursor-pointer"
+                    className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[#634B59] hover:text-[#881337] rounded-lg hover:bg-[#FFF1F2] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

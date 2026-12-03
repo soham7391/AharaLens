@@ -118,6 +118,17 @@ npm run build
 npm start
 ```
 
+### Running with Docker
+
+```bash
+# Build and start AharaLens with persistent .data volume
+docker compose up --build -d
+
+# Or build and run the image directly
+docker build -t aharalens:latest .
+docker run -d -p 3000:3000 --name aharalens-app -v aharalens_data:/app/.data --env-file .env aharalens:latest
+```
+
 ---
 
 ## Environment Variable Configuration

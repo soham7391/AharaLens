@@ -265,19 +265,19 @@ export function ScanView({
   return (
     <div className="space-y-8">
       <div className="space-y-2 max-w-3xl">
-        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1C261F]">
+        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219]">
           {strings.scan.title}
         </h1>
-        <p className="text-sm md:text-[15px] text-[#4A584E] leading-relaxed">
+        <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
           {strings.scan.subtitle}
         </p>
       </div>
 
       {/* Sample Packaged Label Presets */}
-      <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-4">
+      <section className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4]/60 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
         <div>
-          <h2 className="text-sm font-semibold text-[#1C261F]">{strings.scan.samplesTitle}</h2>
-          <p className="text-xs text-[#526056] mt-0.5">{strings.scan.samplesSubtitle}</p>
+          <h2 className="text-sm font-semibold text-[#1F1219]">{strings.scan.samplesTitle}</h2>
+          <p className="text-xs text-[#634B59] mt-0.5">{strings.scan.samplesSubtitle}</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {samples.map((sample) => (
@@ -286,17 +286,17 @@ export function ScanView({
               type="button"
               disabled={ocrLoading || analyzing}
               onClick={() => runOcrSequence({ sampleId: sample.id })}
-              className="text-left p-4 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] hover:bg-[#EEF3EE] hover:border-[#BFD1C2] transition-colors flex flex-col justify-between gap-2 cursor-pointer disabled:opacity-60"
+              className="text-left p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FAF3F7] via-white to-[#FCEBF4]/80 hover:from-[#FCEBF4] hover:to-white hover:border-[#A21464]/50 hover:shadow-md hover:shadow-[#830E50]/10 transition-all duration-200 hover:scale-[1.02] active:scale-[0.99] flex flex-col justify-between gap-2 cursor-pointer disabled:opacity-60 disabled:hover:scale-100"
             >
               <div className="space-y-1">
-                <p className="text-xs font-medium text-[#265338]">
-                  {isHi ? sample.categoryHi : sample.category} · Demo Sample
+                <p className="text-xs font-medium text-[#830E50]">
+                  {isHi ? sample.categoryHi : sample.category} · Sample Preset
                 </p>
-                <p className="text-sm font-semibold text-[#1C261F]">
+                <p className="text-sm font-semibold text-[#1F1219]">
                   {isHi ? sample.productNameHi : sample.productName}
                 </p>
               </div>
-              <p className="text-xs text-[#526056] leading-relaxed">
+              <p className="text-xs text-[#634B59] leading-relaxed">
                 {isHi ? sample.noteHi : sample.note}
               </p>
             </button>
@@ -307,23 +307,23 @@ export function ScanView({
       {/* Main Split: Upload / Capture & OCR Editor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Image Capture + Raw Text */}
-        <section className="lg:col-span-5 bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-5">
+        <section className="lg:col-span-5 bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-5">
           {/* Front & Back Label Image Slots */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
             {/* Front Label */}
-            <div className="p-4 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] space-y-3">
+            <div className="p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FDF5F9] to-white space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1C261F]">
+                  <h3 className="text-sm font-semibold text-[#1F1219]">
                     {strings.scan.frontLabelTitle}
                   </h3>
-                  <p className="text-xs text-[#526056]">{strings.scan.frontLabelHint}</p>
+                  <p className="text-xs text-[#634B59]">{strings.scan.frontLabelHint}</p>
                 </div>
                 {frontImage && (
                   <button
                     type="button"
                     onClick={() => setFrontImage(null)}
-                    className="text-xs font-medium text-[#6B766E] hover:text-[#9A3412] cursor-pointer"
+                    className="text-xs font-medium text-[#634B59] hover:text-[#881337] cursor-pointer"
                   >
                     {strings.scan.removeImage}
                   </button>
@@ -334,7 +334,7 @@ export function ScanView({
                 <img
                   src={frontImage}
                   alt="Uploaded front product label"
-                  className="w-full h-36 object-cover rounded-lg border border-[#E2DFD5]"
+                  className="w-full h-36 object-cover rounded-lg border border-[#EADCE5]"
                 />
               )}
 
@@ -349,7 +349,7 @@ export function ScanView({
                 <button
                   type="button"
                   onClick={() => frontInputRef.current?.click()}
-                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>{strings.scan.uploadBtn}</span>
@@ -357,7 +357,7 @@ export function ScanView({
                 <button
                   type="button"
                   onClick={() => openWebcam('front')}
-                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>{strings.scan.cameraBtn}</span>
@@ -366,19 +366,19 @@ export function ScanView({
             </div>
 
             {/* Back / Ingredient Panel */}
-            <div className="p-4 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] space-y-3">
+            <div className="p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FDF5F9] to-white space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1C261F]">
+                  <h3 className="text-sm font-semibold text-[#1F1219]">
                     {strings.scan.backLabelTitle}
                   </h3>
-                  <p className="text-xs text-[#526056]">{strings.scan.backLabelHint}</p>
+                  <p className="text-xs text-[#634B59]">{strings.scan.backLabelHint}</p>
                 </div>
                 {backImage && (
                   <button
                     type="button"
                     onClick={() => setBackImage(null)}
-                    className="text-xs font-medium text-[#6B766E] hover:text-[#9A3412] cursor-pointer"
+                    className="text-xs font-medium text-[#634B59] hover:text-[#881337] cursor-pointer"
                   >
                     {strings.scan.removeImage}
                   </button>
@@ -389,7 +389,7 @@ export function ScanView({
                 <img
                   src={backImage}
                   alt="Uploaded ingredient panel"
-                  className="w-full h-36 object-cover rounded-lg border border-[#E2DFD5]"
+                  className="w-full h-36 object-cover rounded-lg border border-[#EBC7DB]"
                 />
               )}
 
@@ -404,7 +404,7 @@ export function ScanView({
                 <button
                   type="button"
                   onClick={() => backInputRef.current?.click()}
-                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>{strings.scan.uploadBtn}</span>
@@ -412,7 +412,7 @@ export function ScanView({
                 <button
                   type="button"
                   onClick={() => openWebcam('back')}
-                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white border border-[#D8D4C8] hover:border-[#265338] text-[#1C261F] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>{strings.scan.cameraBtn}</span>
@@ -423,7 +423,7 @@ export function ScanView({
 
           {/* Product Name */}
           <div className="space-y-1.5">
-            <label htmlFor="product-name-input" className="block text-xs font-semibold text-[#1C261F]">
+            <label htmlFor="product-name-input" className="block text-xs font-semibold text-[#1F1219]">
               {strings.scan.productNameLabel}
             </label>
             <input
@@ -432,13 +432,13 @@ export function ScanView({
               value={productName}
               onChange={(e) => setProductName(e.target.value)}
               placeholder={strings.scan.productNamePlaceholder}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
           </div>
 
           {/* Optional Paste Text Fallback */}
           <div className="space-y-1.5">
-            <label htmlFor="raw-ingredients-textarea" className="block text-xs font-semibold text-[#1C261F]">
+            <label htmlFor="raw-ingredients-textarea" className="block text-xs font-semibold text-[#1F1219]">
               {strings.scan.pasteTextLabel}
             </label>
             <textarea
@@ -447,7 +447,7 @@ export function ScanView({
               value={rawTextFallback}
               onChange={(e) => setRawTextFallback(e.target.value)}
               placeholder={strings.scan.pasteTextPlaceholder}
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
           </div>
 
@@ -455,7 +455,7 @@ export function ScanView({
             type="button"
             disabled={ocrLoading || (!frontImage && !backImage && !rawTextFallback.trim())}
             onClick={() => runOcrSequence({ useUploadedOrText: true })}
-            className="w-full min-h-[46px] px-4 py-2.5 bg-[#EEF3EE] hover:bg-[#E1EBE2] disabled:opacity-50 text-[#265338] text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white hover:from-[#F5CBE3] hover:to-[#FCEBF4] border border-[#EBC7DB] disabled:opacity-50 text-[#6D0B42] text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer"
           >
             {ocrLoading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -468,13 +468,13 @@ export function ScanView({
           {/* OCR Progress Bar */}
           {(ocrLoading || ocrProgress > 0) && (
             <div className="space-y-1.5 pt-1" aria-live="polite">
-              <div className="flex items-center justify-between text-xs text-[#4A584E]">
+              <div className="flex items-center justify-between text-xs text-[#4A3542]">
                 <span>{ocrStageText || strings.scan.progressLabel}</span>
                 <span className="font-mono-tabular">{ocrProgress}%</span>
               </div>
-              <div className="w-full h-2 bg-[#ECEAE2] rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-[#F2DFEA] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#265338] transition-all duration-200"
+                  className="h-full bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] transition-all duration-200"
                   style={{ width: `${ocrProgress}%` }}
                 />
               </div>
@@ -483,16 +483,16 @@ export function ScanView({
         </section>
 
         {/* Right Column: Extracted Ingredient Review & Confirmation */}
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-5">
+        <section className="lg:col-span-7 bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-5">
           <div className="space-y-1">
-            <h2 className="font-display text-xl font-semibold text-[#1C261F]">
+            <h2 className="font-display text-xl font-semibold text-[#1F1219]">
               {strings.scan.extractedTitle}
             </h2>
-            <p className="text-xs md:text-sm text-[#4A584E]">{strings.scan.extractedSubtitle}</p>
+            <p className="text-xs md:text-sm text-[#4A3542]">{strings.scan.extractedSubtitle}</p>
           </div>
 
           {ocrWarnings.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-[#FDF7EC] border border-[#EBD5AA] text-xs text-[#78470F] space-y-1">
+            <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#EBD39C] text-xs text-[#78350F] space-y-1">
               {ocrWarnings.map((w, idx) => (
                 <p key={idx}>{w}</p>
               ))}
@@ -500,8 +500,8 @@ export function ScanView({
           )}
 
           {rawExtractedPreview && (
-            <details className="text-xs text-[#526056] bg-[#FAF9F5] rounded-xl border border-[#E2DFD5] px-3.5 py-2.5">
-              <summary className="cursor-pointer font-medium text-[#1C261F]">
+            <details className="text-xs text-[#634B59] bg-[#FAF5F8] rounded-xl border border-[#EADCE5] px-3.5 py-2.5">
+              <summary className="cursor-pointer font-medium text-[#1F1219]">
                 {isHi ? 'कच्चा लेबल पाठ देखें' : 'View raw extracted label text'}
               </summary>
               <p className="mt-2 whitespace-pre-wrap leading-relaxed font-mono-tabular text-[11px]">
@@ -512,14 +512,14 @@ export function ScanView({
 
           {/* Editable Ingredient List */}
           {ingredients.length === 0 ? (
-            <div className="p-6 rounded-xl border border-dashed border-[#D8D4C8] bg-[#FAF9F5] text-sm text-[#526056]">
+            <div className="p-6 rounded-xl border border-dashed border-[#DFC9D7] bg-[#FAF5F8] text-sm text-[#634B59]">
               {strings.scan.emptyIngredients}
             </div>
           ) : (
             <div className="space-y-2.5">
               {ingredients.map((item, idx) => (
                 <div key={item.id} className="flex items-center gap-2">
-                  <span className="w-6 text-right text-xs text-[#6B766E] font-mono-tabular shrink-0">
+                  <span className="w-6 text-right text-xs text-[#634B59] font-mono-tabular shrink-0">
                     {idx + 1}.
                   </span>
                   <input
@@ -527,13 +527,13 @@ export function ScanView({
                     value={item.rawText}
                     onChange={(e) => handleUpdateIngredient(item.id, e.target.value)}
                     aria-label={`Ingredient ${idx + 1}`}
-                    className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-[#FAF9F5] focus:bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+                    className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-[#FAF5F8] focus:bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
                   />
                   <button
                     type="button"
                     onClick={() => handleDeleteIngredient(item.id)}
                     aria-label={`Remove ${item.rawText}`}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#6B766E] hover:text-[#9A3412] hover:bg-[#FAF3F0] transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#634B59] hover:text-[#881337] hover:bg-[#FFF1F2] transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -555,12 +555,12 @@ export function ScanView({
                 }
               }}
               placeholder={strings.scan.addIngredientPlaceholder}
-              className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+              className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
             <button
               type="button"
               onClick={handleAddIngredient}
-              className="min-h-[44px] px-4 py-2 bg-[#EFECE3] hover:bg-[#E4E0D3] text-[#1C261F] text-sm font-medium rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-sm font-medium rounded-xl inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{strings.scan.addIngredientBtn}</span>
@@ -568,27 +568,27 @@ export function ScanView({
           </div>
 
           {/* Mandatory User Confirmation Gate */}
-          <div className="pt-3 border-t border-[#ECEAE2] space-y-4">
+          <div className="pt-3 border-t border-[#F2DFEA] space-y-4">
             <button
               type="button"
               role="checkbox"
               aria-checked={userConfirmed}
               disabled={!hasValidIngredients}
               onClick={() => setUserConfirmed((prev) => !prev)}
-              className="w-full text-left flex items-start gap-3 p-3.5 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] hover:bg-[#F3F1EA] disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full text-left flex items-start gap-3 p-3.5 rounded-xl border border-[#EBC7DB] bg-gradient-to-r from-[#FDF5F9] to-white hover:from-[#FCEBF4] hover:to-white disabled:opacity-50 transition-all duration-200 hover:scale-[1.01] disabled:hover:scale-100 cursor-pointer"
             >
               {userConfirmed ? (
-                <CheckSquare className="w-5 h-5 text-[#265338] shrink-0 mt-0.5" />
+                <CheckSquare className="w-5 h-5 text-[#830E50] shrink-0 mt-0.5" />
               ) : (
-                <Square className="w-5 h-5 text-[#6B766E] shrink-0 mt-0.5" />
+                <Square className="w-5 h-5 text-[#634B59] shrink-0 mt-0.5" />
               )}
-              <span className="text-xs md:text-sm text-[#1C261F] leading-relaxed">
+              <span className="text-xs md:text-sm text-[#1F1219] leading-relaxed">
                 {strings.scan.confirmCheckbox}
               </span>
             </button>
 
             {errorMsg && (
-              <p role="alert" className="text-xs font-medium text-[#9A3412]">
+              <p role="alert" className="text-xs font-medium text-[#881337]">
                 {errorMsg}
               </p>
             )}
@@ -597,7 +597,7 @@ export function ScanView({
               type="button"
               disabled={!hasValidIngredients || !userConfirmed || analyzing}
               onClick={handleAnalyzeConfirmed}
-              className="w-full min-h-[48px] px-5 py-3 bg-[#265338] hover:bg-[#1D402B] disabled:bg-[#9FB1A5] text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="w-full min-h-[48px] px-5 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] disabled:from-[#D8AFC6] disabled:via-[#D8AFC6] disabled:to-[#E2C2D4] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer disabled:cursor-not-allowed"
             >
               {analyzing && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{analyzing ? strings.scan.analyzingBtn : strings.scan.analyzeBtn}</span>
@@ -614,23 +614,23 @@ export function ScanView({
           aria-label={strings.scan.cameraModalTitle}
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-2xl border border-[#E2DFD5] max-w-lg w-full p-5 space-y-4">
+          <div className="bg-white rounded-2xl border border-[#EADCE5] max-w-lg w-full p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#1C261F]">
+              <h3 className="text-base font-semibold text-[#1F1219]">
                 {strings.scan.cameraModalTitle}
               </h3>
               <button
                 type="button"
                 onClick={stopCameraStream}
                 aria-label={strings.scan.closeCamera}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526056] hover:bg-[#F3F1EA] cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#634B59] hover:bg-[#F5EBF1] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {cameraError ? (
-              <p className="text-sm text-[#9A3412] bg-[#FDF2EE] p-4 rounded-xl">{cameraError}</p>
+              <p className="text-sm text-[#881337] bg-[#FFF1F2] p-4 rounded-xl">{cameraError}</p>
             ) : (
               <video
                 ref={videoRef}
@@ -645,7 +645,7 @@ export function ScanView({
               <button
                 type="button"
                 onClick={stopCameraStream}
-                className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#526056] hover:text-[#1C261F] rounded-xl cursor-pointer"
+                className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#634B59] hover:text-[#1F1219] rounded-xl cursor-pointer"
               >
                 {strings.scan.closeCamera}
               </button>
@@ -653,7 +653,7 @@ export function ScanView({
                 <button
                   type="button"
                   onClick={captureFromWebcam}
-                  className="min-h-[44px] px-5 py-2 bg-[#265338] hover:bg-[#1D402B] text-white text-sm font-semibold rounded-xl cursor-pointer"
+                  className="min-h-[44px] px-5 py-2 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:to-[#8C1056] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
                 >
                   {strings.scan.capturePhoto}
                 </button>

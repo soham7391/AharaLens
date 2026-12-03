@@ -20,7 +20,6 @@ import type {
   SampleProductPreset,
   ScanAnalysisReport,
   SeasonalContext,
-  SystemCapabilities,
   UserProfile,
 } from './types/ayurveda';
 
@@ -45,7 +44,6 @@ export default function App() {
     }
   });
 
-  const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [recentScans, setRecentScans] = useState<RecentScanSummary[]>([]);
   const [seasonalContext, setSeasonalContext] = useState<SeasonalContext | null>(null);
@@ -72,14 +70,13 @@ export default function App() {
   const loadInitialData = useCallback(async () => {
     try {
       setLoadError(null);
-      const [caps, prof, scansRes, samplesRes, conceptsRes] = await Promise.all([
+      const [, prof, scansRes, samplesRes, conceptsRes] = await Promise.all([
         api.getCapabilities(),
         api.getProfile(),
         api.getRecentScans(),
         api.getSamples(),
         api.getConcepts(),
       ]);
-      setCapabilities(caps);
       setProfile(prof);
       setRecentScans(scansRes.scans);
       setSamples(samplesRes.samples);
@@ -152,7 +149,7 @@ export default function App() {
       {loadError && (
         <div
           role="alert"
-          className="mb-6 p-4 rounded-xl bg-[#FDF4F0] border border-[#E7C2B3] text-xs font-medium text-[#7A271A] flex items-center justify-between gap-4"
+          className="mb-6 p-4 rounded-xl bg-[#FFF1F2] border border-[#E8B4BF] text-xs font-medium text-[#881337] flex items-center justify-between gap-4"
         >
           <span>{loadError}</span>
           <button
@@ -174,7 +171,6 @@ export default function App() {
           onDeleteScan={handleDeleteScan}
           recentScans={recentScans}
           seasonalContext={seasonalContext}
-          capabilities={capabilities}
           strings={strings}
         />
       )}

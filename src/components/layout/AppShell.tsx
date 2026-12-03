@@ -29,28 +29,28 @@ export function AppShell({
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F6F1] text-[#1C261F]">
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FFFFFF] via-[#FDF2F8] to-[#F7DFEC] text-[#1F1219]">
       {/* Mobile compact header (<= 52px) */}
-      <header className="md:hidden sticky top-0 z-30 h-13 bg-[#F8F6F1]/95 backdrop-blur-md border-b border-[#E2DFD5] px-4 flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-30 h-13 bg-gradient-to-r from-white/95 via-[#FFF6FA]/95 to-[#FCEBF4]/95 backdrop-blur-md border-b border-[#EBC7DB] px-4 flex items-center justify-between">
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className="font-display text-lg font-semibold tracking-tight text-[#1C261F] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#265338]"
+          className="font-display text-lg font-semibold tracking-tight bg-gradient-to-r from-[#5A0736] via-[#830E50] to-[#A21464] bg-clip-text text-transparent whitespace-nowrap shrink-0 transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A21464]"
         >
           {strings.brandName}
         </button>
-        <span className="text-xs font-medium text-[#526056] truncate max-w-[160px]">
+        <span className="text-xs font-medium text-[#634B59] truncate max-w-[160px]">
           {navItems.find((item) => item.id === activeSection)?.label}
         </span>
       </header>
 
       {/* Desktop 3-zone top bar */}
-      <header className="hidden md:block sticky top-0 z-30 bg-[#F8F6F1]/95 backdrop-blur-md border-b border-[#E2DFD5]">
+      <header className="hidden md:block sticky top-0 z-30 bg-gradient-to-r from-white/95 via-[#FFF6FA]/95 to-[#FCEBF4]/95 backdrop-blur-md border-b border-[#EBC7DB]">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="font-display text-xl font-semibold tracking-tight text-[#1C261F] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#265338]"
+            className="font-display text-xl font-semibold tracking-tight bg-gradient-to-r from-[#5A0736] via-[#830E50] to-[#A21464] bg-clip-text text-transparent whitespace-nowrap shrink-0 cursor-pointer transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A21464]"
           >
             {strings.brandName}
           </button>
@@ -63,10 +63,10 @@ export function AppShell({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#265338] ${
+                  className={`py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-all duration-200 border-b-2 cursor-pointer hover:scale-[1.04] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#A21464] ${
                     isActive
-                      ? 'text-[#265338] border-[#265338]'
-                      : 'text-[#526056] border-transparent hover:text-[#1C261F] hover:border-[#C9D3C9]'
+                      ? 'text-[#830E50] border-[#830E50]'
+                      : 'text-[#634B59] border-transparent hover:text-[#5A0736] hover:border-[#D89EC0]'
                   }`}
                 >
                   {item.label}
@@ -79,7 +79,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => onNavigate('scan')}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#265338] hover:bg-[#1D402B] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#265338]"
+              className="px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] rounded-xl shadow-sm shadow-[#830E50]/20 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A21464]"
             >
               {strings.home.primaryCta}
             </button>
@@ -95,7 +95,7 @@ export function AppShell({
       {/* Mobile bottom tab navigation (<= 64px) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F8F6F1]/95 backdrop-blur-md border-t border-[#E2DFD5] pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-r from-white/95 via-[#FFF6FA]/95 to-[#FCEBF4]/95 backdrop-blur-md border-t border-[#EBC7DB] pb-safe"
       >
         <div className="grid grid-cols-5 h-15 items-center">
           {navItems.map(({ id, label, Icon }) => {
@@ -105,8 +105,8 @@ export function AppShell({
                 key={id}
                 type="button"
                 onClick={() => onNavigate(id)}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#265338] ${
-                  isActive ? 'text-[#265338]' : 'text-[#5B685F]'
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-all duration-200 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#A21464] ${
+                  isActive ? 'text-[#830E50]' : 'text-[#634B59]'
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={isActive ? 2.25 : 1.75} />

@@ -12,6 +12,10 @@
     scroll-behavior: smooth;
   }
 
+  body {
+    overflow-x: clip;
+  }
+
   h1, h2, .font-display {
     font-family: var(--font-display);
   }

@@ -135,19 +135,19 @@ export function ProfileView({
   return (
     <div className="space-y-8 max-w-4xl">
       <div className="space-y-2">
-        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1C261F]">
+        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219]">
           {strings.profile.title}
         </h1>
-        <p className="text-sm md:text-[15px] text-[#4A584E] leading-relaxed">
+        <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
           {strings.profile.subtitle}
         </p>
       </div>
 
       {/* 1. Declared Food Allergies */}
-      <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-4">
+      <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-[#1C261F]">{strings.profile.allergiesTitle}</h2>
-          <p className="text-xs text-[#526056] mt-0.5">{strings.profile.allergiesHint}</p>
+          <h2 className="text-base font-semibold text-[#1F1219]">{strings.profile.allergiesTitle}</h2>
+          <p className="text-xs text-[#634B59] mt-0.5">{strings.profile.allergiesHint}</p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -159,10 +159,10 @@ export function ProfileView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleItem(declaredAllergies, opt.id, setDeclaredAllergies)}
-                className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-xl border text-left flex items-center justify-between gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
                   active
-                    ? 'bg-[#FDF4F0] border-[#C96B4B] text-[#7A271A]'
-                    : 'bg-[#FAF9F5] border-[#E2DFD5] text-[#334237] hover:border-[#C2BDB0]'
+                    ? 'bg-[#FFF1F2] border-[#BE123C] text-[#881337]'
+                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                 }`}
               >
                 <span className="truncate">{isHi ? opt.hi : opt.en}</span>
@@ -186,12 +186,12 @@ export function ProfileView({
                 }
               }}
               placeholder={strings.profile.customAllergyPlaceholder}
-              className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+              className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
             <button
               type="button"
               onClick={handleAddCustomAllergy}
-              className="min-h-[44px] px-4 py-2 bg-[#EFECE3] hover:bg-[#E4E0D3] text-[#1C261F] text-sm font-medium rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-sm font-medium rounded-xl inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{strings.profile.addAllergyBtn}</span>
@@ -208,7 +208,7 @@ export function ProfileView({
                     setSavedNotice(false);
                     setCustomAllergies(customAllergies.filter((a) => a !== item));
                   }}
-                  className="min-h-[36px] px-3 py-1.5 text-xs font-medium bg-[#FDF4F0] border border-[#E7C2B3] text-[#7A271A] rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[36px] px-3 py-1.5 text-xs font-medium bg-[#FFF1F2] border border-[#E8B4BF] text-[#881337] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
                 >
                   <span>{item}</span>
                   <X className="w-3.5 h-3.5" />
@@ -220,8 +220,8 @@ export function ProfileView({
       </section>
 
       {/* 2. Dietary Preferences */}
-      <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-4">
-        <h2 className="text-base font-semibold text-[#1C261F]">{strings.profile.dietaryTitle}</h2>
+      <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
+        <h2 className="text-base font-semibold text-[#1F1219]">{strings.profile.dietaryTitle}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
           {DIETARY_OPTIONS.map((opt) => {
             const active = dietaryPreferences.includes(opt.id);
@@ -231,10 +231,10 @@ export function ProfileView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleItem(dietaryPreferences, opt.id, setDietaryPreferences)}
-                className={`min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-xl border text-left flex items-center justify-between gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
                   active
-                    ? 'bg-[#EEF3EE] border-[#265338] text-[#1C3D29]'
-                    : 'bg-[#FAF9F5] border-[#E2DFD5] text-[#334237] hover:border-[#C2BDB0]'
+                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
+                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                 }`}
               >
                 <span>{isHi ? opt.hi : opt.en}</span>
@@ -247,12 +247,12 @@ export function ProfileView({
 
       {/* 3. City / Region & Age Band */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-3">
+        <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-3">
           <div>
-            <label htmlFor="city-region-input" className="block text-base font-semibold text-[#1C261F]">
+            <label htmlFor="city-region-input" className="block text-base font-semibold text-[#1F1219]">
               {strings.profile.cityTitle}
             </label>
-            <p className="text-xs text-[#526056] mt-0.5">{strings.profile.cityHint}</p>
+            <p className="text-xs text-[#634B59] mt-0.5">{strings.profile.cityHint}</p>
           </div>
 
           <input
@@ -264,7 +264,7 @@ export function ProfileView({
               setCityRegion(e.target.value);
             }}
             placeholder="e.g., Mumbai, Maharashtra, India"
-            className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#D8D4C8] rounded-xl focus:outline-2 focus:outline-[#265338]"
+            className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
           />
 
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -276,7 +276,7 @@ export function ProfileView({
                   setSavedNotice(false);
                   setCityRegion(city);
                 }}
-                className="min-h-[34px] px-2.5 py-1 text-xs text-[#4A584E] bg-[#FAF9F5] hover:bg-[#EEF3EE] border border-[#E2DFD5] rounded-lg cursor-pointer"
+                className="min-h-[34px] px-2.5 py-1 text-xs text-[#4A3542] hover:text-[#6D0B42] bg-gradient-to-r from-[#FCEBF4]/70 to-white hover:from-[#FCEBF4] hover:to-[#F7D7EA] border border-[#EBC7DB] rounded-lg transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
               >
                 {city}
               </button>
@@ -284,8 +284,8 @@ export function ProfileView({
           </div>
         </section>
 
-        <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-3">
-          <h2 className="text-base font-semibold text-[#1C261F]">{strings.profile.ageBandTitle}</h2>
+        <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-3">
+          <h2 className="text-base font-semibold text-[#1F1219]">{strings.profile.ageBandTitle}</h2>
           <div className="grid grid-cols-2 gap-2">
             {AGE_BAND_OPTIONS.map((opt) => {
               const active = ageBand === opt.id;
@@ -298,10 +298,10 @@ export function ProfileView({
                     setSavedNotice(false);
                     setAgeBand(opt.id);
                   }}
-                  className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-xl border text-left transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-xl border text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
                     active
-                      ? 'bg-[#EEF3EE] border-[#265338] text-[#1C3D29]'
-                      : 'bg-[#FAF9F5] border-[#E2DFD5] text-[#334237] hover:border-[#C2BDB0]'
+                      ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
+                      : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                   }`}
                 >
                   {isHi ? opt.hi : opt.en}
@@ -313,11 +313,11 @@ export function ProfileView({
       </div>
 
       {/* 4. Previously Assessed Prakriti (Optional, Non-Diagnostic) */}
-      <section className="bg-white rounded-2xl border border-[#E2DFD5] p-5 md:p-6 space-y-4">
+      <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
         <div className="space-y-1.5">
-          <h2 className="text-base font-semibold text-[#1C261F]">{strings.profile.prakritiTitle}</h2>
-          <div className="flex items-start gap-2 text-xs text-[#4A584E] bg-[#FAF9F5] p-3 rounded-xl border border-[#ECEAE2]">
-            <Info className="w-4 h-4 text-[#265338] shrink-0 mt-0.5" />
+          <h2 className="text-base font-semibold text-[#1F1219]">{strings.profile.prakritiTitle}</h2>
+          <div className="flex items-start gap-2 text-xs text-[#4A3542] bg-gradient-to-r from-[#FDF2F8] to-white p-3 rounded-xl border border-[#EBC7DB]">
+            <Info className="w-4 h-4 text-[#830E50] shrink-0 mt-0.5" />
             <span>{strings.profile.prakritiNote}</span>
           </div>
         </div>
@@ -334,10 +334,10 @@ export function ProfileView({
                   setSavedNotice(false);
                   setPrakriti(opt.id);
                 }}
-                className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-xl border text-left transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 text-xs font-medium rounded-xl border text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
                   active
-                    ? 'bg-[#EEF3EE] border-[#265338] text-[#1C3D29]'
-                    : 'bg-[#FAF9F5] border-[#E2DFD5] text-[#334237] hover:border-[#C2BDB0]'
+                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
+                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                 }`}
               >
                 {isHi ? opt.hi : opt.en}
@@ -353,14 +353,14 @@ export function ProfileView({
           type="button"
           disabled={saving}
           onClick={handleSave}
-          className="min-h-[48px] px-6 py-3 bg-[#265338] hover:bg-[#1D402B] disabled:opacity-60 text-white text-sm font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
+          className="min-h-[48px] px-6 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] disabled:opacity-60 text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer"
         >
           <Save className="w-4 h-4" />
           <span>{strings.profile.saveBtn}</span>
         </button>
 
         {savedNotice && (
-          <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#265338]">
+          <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#830E50]">
             <Check className="w-4 h-4" />
             <span>{strings.profile.savedBanner}</span>
           </span>
