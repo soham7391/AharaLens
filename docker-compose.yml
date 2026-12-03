@@ -20,6 +20,7 @@ services:
       OCR_SERVICE_URL: ${OCR_SERVICE_URL:-}
       OCR_SERVICE_KEY: ${OCR_SERVICE_KEY:-}
       SEMANTIC_VERIFIER_URL: ${SEMANTIC_VERIFIER_URL:-}
+      WEATHERAPI_API_KEY: ${WEATHERAPI_API_KEY:-}
     volumes:
       - aharalens_data:/app/.data
     restart: unless-stopped

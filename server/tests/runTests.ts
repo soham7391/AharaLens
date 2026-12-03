@@ -25,7 +25,11 @@ import {
 } from '../services/safetyService.ts';
 import { semanticVerifier } from '../services/semanticVerifierInterface.ts';
 import { verifyIngredientInsight } from '../services/verificationService.ts';
-import { getSeasonalWeatherContext } from '../services/weatherService.ts';
+import {
+  clearWeatherCache,
+  getSeasonalWeatherContext,
+  setWeatherFetchForTesting,
+} from '../services/weatherService.ts';
 import type {
   ClassicalCitation,
   UserProfile,
@@ -560,31 +564,436 @@ async function main() {
   });
 
   // ---------------------------------------------------------------------------
-  // 6. DEFAULT LOCATION & USER-SELECTED LOCATION WEATHER RESOLUTION TESTS
+  // 6. TWO-PROVIDER WEATHER ARCHITECTURE, FAILOVER, CACHING & RITU TESTS
   // ---------------------------------------------------------------------------
-  await test('6.1 Empty location defaults to Mumbai, Maharashtra, India and fetches live weather without hardcoded values', async () => {
-    const seasonal = await getSeasonalWeatherContext('   ');
-    assert.ok(
-      seasonal.cityRegion.includes('Mumbai'),
-      `Expected Mumbai cityRegion, got "${seasonal.cityRegion}"`
-    );
-    assert.ok(
-      seasonal.cityRegion.includes('Maharashtra') && seasonal.cityRegion.includes('India'),
-      `Expected "Mumbai, Maharashtra, India", got "${seasonal.cityRegion}"`
-    );
-    if (seasonal.weatherSource === 'live-open-meteo') {
-      assert.equal(typeof seasonal.temperatureC, 'number');
-      assert.equal(typeof seasonal.humidityPercent, 'number');
+  function jsonResponse(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  await test('6.1 Open-Meteo succeeds: WeatherAPI is NOT called, weatherSource is open-meteo, Mumbai default works', async () => {
+    const prevKey = process.env.WEATHERAPI_API_KEY;
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHERAPI_API_KEY = 'test-secret-weatherapi-key';
+    process.env.WEATHER_CACHE_TTL_MS = '720000';
+    clearWeatherCache();
+
+    let openMeteoGeoCalls = 0;
+    let openMeteoWxCalls = 0;
+    let weatherApiCalls = 0;
+
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('geocoding-api.open-meteo.com')) {
+        openMeteoGeoCalls += 1;
+        return jsonResponse({
+          results: [{ latitude: 19.076, longitude: 72.8777, name: 'Mumbai', admin1: 'Maharashtra', country: 'India' }],
+        });
+      }
+      if (url.includes('api.open-meteo.com/v1/forecast')) {
+        openMeteoWxCalls += 1;
+        return jsonResponse({
+          current: {
+            time: '2026-12-03T10:00',
+            temperature_2m: 29.4,
+            relative_humidity_2m: 62,
+            precipitation: 0.2,
+            wind_speed_10m: 14.3,
+            weather_code: 1,
+          },
+        });
+      }
+      if (url.includes('api.weatherapi.com')) {
+        weatherApiCalls += 1;
+        return jsonResponse({}, 500);
+      }
+      throw new Error(`Unexpected URL in test 6.1: ${url}`);
+    });
+
+    try {
+      const seasonal = await getSeasonalWeatherContext('   ', makeProfile(), 11);
+      assert.equal(openMeteoGeoCalls, 1);
+      assert.equal(openMeteoWxCalls, 1);
+      assert.equal(weatherApiCalls, 0, 'WeatherAPI must NOT be called when Open-Meteo succeeds');
+      assert.equal(seasonal.weatherSource, 'open-meteo');
+      assert.equal(seasonal.backupProviderUsed, false);
+      assert.equal(seasonal.backupProviderStatus, 'configured');
+      assert.equal(seasonal.weatherUnavailable, false);
+      assert.equal(seasonal.cityRegion, 'Mumbai, Maharashtra, India');
+      assert.equal(seasonal.locationName, 'Mumbai');
+      assert.equal(seasonal.locationRegion, 'Maharashtra');
+      assert.equal(seasonal.locationCountry, 'India');
+      assert.equal(seasonal.temperatureC, 29.4);
+      assert.equal(seasonal.humidityPercent, 62);
+      assert.equal(seasonal.precipitationMm, 0.2);
+      assert.equal(seasonal.windKph, 14.3);
+      assert.equal(seasonal.weatherCode, 1);
+      assert.equal(typeof seasonal.lastUpdatedEpoch, 'number');
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevKey;
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
     }
   });
 
-  await test('6.2 Explicit user-selected location is NOT overwritten by Mumbai default', async () => {
-    const seasonal = await getSeasonalWeatherContext('Jaipur, India');
-    assert.ok(
-      seasonal.cityRegion.includes('Jaipur'),
-      `Expected Jaipur to be preserved, got "${seasonal.cityRegion}"`
-    );
-    assert.ok(!seasonal.cityRegion.includes('Mumbai'), 'Must not overwrite user-selected city with Mumbai');
+  await test('6.2 Open-Meteo fails (HTTP / malformed / timeout): falls back to WeatherAPI and normalizes fields', async () => {
+    const prevKey = process.env.WEATHERAPI_API_KEY;
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHERAPI_API_KEY = 'test-secret-weatherapi-key';
+    process.env.WEATHER_CACHE_TTL_MS = '0';
+    clearWeatherCache();
+
+    let scenario: 'http500' | 'malformed' | 'timeout' = 'http500';
+    let weatherApiCalls = 0;
+
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('open-meteo.com')) {
+        if (scenario === 'http500') {
+          return jsonResponse({ error: 'Upstream unavailable' }, 503);
+        }
+        if (scenario === 'timeout') {
+          throw new DOMException('The operation timed out', 'TimeoutError');
+        }
+        if (url.includes('geocoding-api.open-meteo.com')) {
+          return jsonResponse({
+            results: [{ latitude: 18.52, longitude: 73.85, name: 'Pune', admin1: 'Maharashtra', country: 'India' }],
+          });
+        }
+        // malformed weather response (missing temperature_2m)
+        return jsonResponse({ current: { relative_humidity_2m: 50 } });
+      }
+      if (url.includes('api.weatherapi.com/v1/current.json')) {
+        weatherApiCalls += 1;
+        const parsedUrl = new URL(url);
+        assert.equal(parsedUrl.searchParams.get('key'), 'test-secret-weatherapi-key');
+        assert.equal(parsedUrl.searchParams.get('q'), 'Pune, India');
+        return jsonResponse({
+          location: {
+            name: 'Pune',
+            region: 'Maharashtra',
+            country: 'India',
+          },
+          current: {
+            temp_c: 27.6,
+            humidity: 48,
+            precip_mm: 1.5,
+            wind_kph: 11.2,
+            last_updated_epoch: 1764756000,
+            condition: {
+              text: 'Partly cloudy',
+              code: 1003,
+            },
+          },
+        });
+      }
+      throw new Error(`Unexpected URL in test 6.2: ${url}`);
+    });
+
+    try {
+      for (const mode of ['http500', 'malformed', 'timeout'] as const) {
+        scenario = mode;
+        const seasonal = await getSeasonalWeatherContext('Pune, India', makeProfile(), 11);
+        assert.equal(seasonal.weatherSource, 'weatherapi');
+        assert.equal(seasonal.backupProviderUsed, true);
+        assert.equal(seasonal.backupProviderStatus, 'configured');
+        assert.equal(seasonal.weatherUnavailable, false);
+        assert.equal(seasonal.cityRegion, 'Pune, Maharashtra, India');
+        assert.equal(seasonal.locationName, 'Pune');
+        assert.equal(seasonal.locationRegion, 'Maharashtra');
+        assert.equal(seasonal.locationCountry, 'India');
+        assert.equal(seasonal.temperatureC, 27.6);
+        assert.equal(seasonal.humidityPercent, 48);
+        assert.equal(seasonal.precipitationMm, 1.5);
+        assert.equal(seasonal.windKph, 11.2);
+        assert.equal(seasonal.weatherCondition, 'Partly cloudy');
+        assert.equal(seasonal.weatherCode, 1003);
+        assert.equal(seasonal.lastUpdatedEpoch, 1764756000);
+      }
+      assert.equal(weatherApiCalls, 3);
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevKey;
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.3 Both providers fail: returns weatherUnavailable=true with null metrics and calendar-only Ritu', async () => {
+    const prevKey = process.env.WEATHERAPI_API_KEY;
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHERAPI_API_KEY = 'test-secret-weatherapi-key';
+    process.env.WEATHER_CACHE_TTL_MS = '720000';
+    clearWeatherCache();
+
+    setWeatherFetchForTesting(async () => jsonResponse({ error: 'Down' }, 502));
+
+    try {
+      const seasonal = await getSeasonalWeatherContext('Nagpur, India', makeProfile(), 0);
+      assert.equal(seasonal.weatherUnavailable, true);
+      assert.equal(seasonal.weatherSource, 'unavailable');
+      assert.equal(seasonal.backupProviderUsed, false);
+      assert.equal(seasonal.backupProviderStatus, 'configured');
+      assert.equal(seasonal.temperatureC, null, 'Must not invent temperature');
+      assert.equal(seasonal.humidityPercent, null, 'Must not invent humidity');
+      assert.equal(seasonal.precipitationMm, null, 'Must not invent precipitation');
+      assert.equal(seasonal.windKph, null, 'Must not invent wind speed');
+      assert.equal(seasonal.weatherCode, null);
+      assert.equal(seasonal.lastUpdatedEpoch, null);
+      assert.equal(seasonal.cityRegion, 'Nagpur, India');
+      assert.equal(seasonal.seasonalContextSource, 'calendar-ritu');
+      assert.ok(seasonal.rituName.includes('Shishira'), 'Calendar Ritu must remain intact for Jan');
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevKey;
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.4 WeatherAPI key missing: Open-Meteo still works and backupProviderStatus is not-configured', async () => {
+    const prevKey = process.env.WEATHERAPI_API_KEY;
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    delete process.env.WEATHERAPI_API_KEY;
+    process.env.WEATHER_CACHE_TTL_MS = '0';
+    clearWeatherCache();
+
+    let weatherApiCalls = 0;
+    let failOpenMeteo = false;
+
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('api.weatherapi.com')) {
+        weatherApiCalls += 1;
+        return jsonResponse({}, 500);
+      }
+      if (failOpenMeteo) {
+        return jsonResponse({ error: 'Open-Meteo down' }, 500);
+      }
+      if (url.includes('geocoding-api.open-meteo.com')) {
+        return jsonResponse({
+          results: [{ latitude: 19.076, longitude: 72.8777, name: 'Mumbai', admin1: 'Maharashtra', country: 'India' }],
+        });
+      }
+      return jsonResponse({
+        current: {
+          time: '2026-12-03T10:00',
+          temperature_2m: 30.1,
+          relative_humidity_2m: 58,
+          precipitation: 0,
+          wind_speed_10m: 9.5,
+          weather_code: 0,
+        },
+      });
+    });
+
+    try {
+      const okRes = await getSeasonalWeatherContext('Mumbai, Maharashtra, India', makeProfile(), 11);
+      assert.equal(okRes.weatherSource, 'open-meteo');
+      assert.equal(okRes.backupProviderStatus, 'not-configured');
+      assert.equal(okRes.weatherUnavailable, false);
+      assert.equal(weatherApiCalls, 0);
+
+      failOpenMeteo = true;
+      const unavailableRes = await getSeasonalWeatherContext('Mumbai, Maharashtra, India', makeProfile(), 11);
+      assert.equal(unavailableRes.weatherSource, 'unavailable');
+      assert.equal(unavailableRes.backupProviderStatus, 'not-configured');
+      assert.equal(unavailableRes.weatherUnavailable, true);
+      assert.equal(unavailableRes.temperatureC, null);
+      assert.equal(weatherApiCalls, 0, 'Must NOT call or fabricate WeatherAPI when key is missing');
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevKey;
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.5 Weather caching avoids repeated provider calls while preserving per-profile safety filtering', async () => {
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHER_CACHE_TTL_MS = '720000';
+    clearWeatherCache();
+
+    let totalFetchCalls = 0;
+    setWeatherFetchForTesting(async (input) => {
+      totalFetchCalls += 1;
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('geocoding-api.open-meteo.com')) {
+        return jsonResponse({
+          results: [{ latitude: 19.076, longitude: 72.8777, name: 'Mumbai', admin1: 'Maharashtra', country: 'India' }],
+        });
+      }
+      return jsonResponse({
+        current: {
+          time: '2026-12-03T10:00',
+          temperature_2m: 24.0,
+          relative_humidity_2m: 50,
+          precipitation: 0,
+          wind_speed_10m: 8.0,
+          weather_code: 0,
+        },
+      });
+    });
+
+    try {
+      const adult = await getSeasonalWeatherContext('Mumbai, Maharashtra, India', makeProfile(), 0);
+      assert.equal(totalFetchCalls, 2); // 1 geocoding + 1 forecast
+      assert.ok(adult.seasonalConsiderations.length > 0);
+
+      // Repeated call with under_18 profile must hit cache (0 new external calls) AND still apply pediatric filter!
+      const minor = await getSeasonalWeatherContext(
+        'mumbai, maharashtra, india',
+        makeProfile({ ageBand: 'under_18' }),
+        0
+      );
+      assert.equal(totalFetchCalls, 2, 'Cached city must not trigger additional provider HTTP calls');
+      assert.equal(minor.temperatureC, 24.0);
+      assert.equal(minor.seasonalConsiderations.length, 0, 'Pediatric safety filter must still apply on cached weather');
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.6 User-selected location is never overwritten by Mumbai or unrelated provider location', async () => {
+    const prevKey = process.env.WEATHERAPI_API_KEY;
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHERAPI_API_KEY = 'test-secret-weatherapi-key';
+    process.env.WEATHER_CACHE_TTL_MS = '0';
+    clearWeatherCache();
+
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('open-meteo.com')) {
+        return jsonResponse({ results: [] }); // unresolved
+      }
+      // Even if a backup provider tried to return Mumbai for a Jaipur query, Jaipur must remain
+      return jsonResponse({
+        location: { name: 'Mumbai', region: 'Maharashtra', country: 'India' },
+        current: {
+          temp_c: 25,
+          humidity: 40,
+          precip_mm: 0,
+          wind_kph: 10,
+          last_updated_epoch: 1764756000,
+          condition: { text: 'Clear', code: 1000 },
+        },
+      });
+    });
+
+    try {
+      const seasonal = await getSeasonalWeatherContext('Jaipur, India', makeProfile(), 11);
+      assert.equal(seasonal.cityRegion, 'Jaipur, India');
+      assert.ok(!seasonal.cityRegion.includes('Mumbai'), 'Must never overwrite user-selected city with Mumbai');
+
+      const defaultRes = await getSeasonalWeatherContext('   ', makeProfile(), 11);
+      assert.ok(defaultRes.cityRegion.includes('Mumbai'), 'Empty input must still default to Mumbai');
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevKey;
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.7 Ritu mapping stays independent of provider weather description and does not misread missing weather', async () => {
+    const prevKey = process.env.WEATHERAPI_API_KEY;
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHERAPI_API_KEY = 'test-secret-weatherapi-key';
+    process.env.WEATHER_CACHE_TTL_MS = '0';
+    clearWeatherCache();
+
+    // Same month + same temp/humidity across Open-Meteo vs WeatherAPI with completely different condition texts
+    let mode: 'om' | 'wa' | 'fail' = 'om';
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (mode === 'fail') return jsonResponse({}, 500);
+      if (mode === 'om') {
+        if (url.includes('geocoding-api.open-meteo.com')) {
+          return jsonResponse({
+            results: [{ latitude: 19.076, longitude: 72.8777, name: 'Mumbai', admin1: 'Maharashtra', country: 'India' }],
+          });
+        }
+        return jsonResponse({
+          current: {
+            time: '2026-04-15T10:00',
+            temperature_2m: 27.0,
+            relative_humidity_2m: 55,
+            weather_code: 0, // Clear sky
+          },
+        });
+      }
+      if (url.includes('open-meteo.com')) return jsonResponse({}, 500);
+      return jsonResponse({
+        location: { name: 'Mumbai', region: 'Maharashtra', country: 'India' },
+        current: {
+          temp_c: 27.0,
+          humidity: 55,
+          precip_mm: 4.0,
+          wind_kph: 22.0,
+          last_updated_epoch: 1764756000,
+          condition: { text: 'Patchy light rain with thunder', code: 1273 },
+        },
+      });
+    });
+
+    try {
+      const profile = makeProfile();
+      mode = 'om';
+      const rituOm = await getSeasonalWeatherContext('Mumbai, Maharashtra, India', profile, 2); // March (Vasanta)
+      mode = 'wa';
+      const rituWa = await getSeasonalWeatherContext('Mumbai, Maharashtra, India', profile, 2);
+
+      assert.equal(rituOm.weatherSource, 'open-meteo');
+      assert.equal(rituWa.weatherSource, 'weatherapi');
+      assert.equal(rituOm.rituName, rituWa.rituName);
+      assert.equal(rituOm.rituSummary, rituWa.rituSummary);
+      assert.deepEqual(rituOm.seasonalConsiderations, rituWa.seasonalConsiderations);
+
+      mode = 'fail';
+      const rituUnavailable = await getSeasonalWeatherContext('Mumbai, Maharashtra, India', profile, 2);
+      assert.equal(rituUnavailable.weatherUnavailable, true);
+      assert.equal(rituUnavailable.temperatureC, null);
+      assert.equal(rituUnavailable.seasonalContextSource, 'calendar-ritu');
+      assert.equal(rituUnavailable.rituName, 'Vasanta (Spring)');
+
+      // Verify personalization does not treat missing temperature as >=28°C or cold
+      const turmeric = identifyIngredients(['Turmeric']);
+      const rec = retrieveClassicalDravya(turmeric[0].canonicalId);
+      const insight = verifyIngredientInsight(turmeric[0], rec, {
+        inferenceMode: 'demo-ayurparam-adapter',
+        modelId: 'bharatgenai/AyurParam-2.9B',
+        candidateProperties: rec!.properties,
+        candidateClaims: [],
+      });
+      const suggestions = buildPersonalizedSuggestions([insight], rituUnavailable, profile);
+      assert.ok(
+        suggestions.every((s) => !s.detail.includes('null°C') && s.title !== 'Balance warming spices in warm local weather'),
+        'Missing weather data must not trigger temperature-based guidance'
+      );
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevKey;
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
   });
 
   console.log(`\nCompleted: ${passed} test(s) passed.`);

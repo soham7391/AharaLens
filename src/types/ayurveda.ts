@@ -195,13 +195,26 @@ export interface AllergyDietaryAlert {
   detailHi: string;
 }
 
+export type WeatherSource = 'open-meteo' | 'weatherapi' | 'unavailable';
+
 export interface SeasonalContext {
   cityRegion: string;
+  locationName: string | null;
+  locationRegion: string | null;
+  locationCountry: string | null;
   temperatureC: number | null;
   humidityPercent: number | null;
+  precipitationMm: number | null;
+  windKph: number | null;
   weatherCondition: string;
   weatherConditionHi: string;
-  weatherSource: 'live-open-meteo' | 'seasonal-fallback';
+  weatherCode: number | null;
+  lastUpdatedEpoch: number | null;
+  weatherSource: WeatherSource;
+  backupProviderUsed: boolean;
+  backupProviderStatus: 'configured' | 'not-configured';
+  weatherUnavailable: boolean;
+  seasonalContextSource: 'calendar-ritu';
   rituName: string;
   rituNameHi: string;
   rituSanskrit: string;

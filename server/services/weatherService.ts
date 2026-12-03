@@ -1,6 +1,10 @@
 import type { SeasonalContext, UserProfile } from '../../src/types/ayurveda.ts';
 import { filterSeasonalTipsForProfile, isPediatricUser } from './safetyService.ts';
 
+export const DEFAULT_WEATHER_LOCATION = 'Mumbai, Maharashtra, India';
+const DEFAULT_WEATHER_TIMEOUT_MS = 5000;
+const DEFAULT_WEATHER_CACHE_TTL_MS = 12 * 60 * 1000; // 12 minutes
+
 interface RituDefinition {
   rituName: string;
   rituNameHi: string;
@@ -11,11 +15,81 @@ interface RituDefinition {
   considerationsHi: string[];
 }
 
-function resolveRituFromCalendarAndWeather(
+interface NormalizedWeatherPayload {
+  cityRegion: string;
+  locationName: string | null;
+  locationRegion: string | null;
+  locationCountry: string | null;
+  temperatureC: number | null;
+  humidityPercent: number | null;
+  precipitationMm: number | null;
+  windKph: number | null;
+  weatherCondition: string;
+  weatherConditionHi: string;
+  weatherCode: number | null;
+  lastUpdatedEpoch: number | null;
+  weatherSource: 'open-meteo' | 'weatherapi';
+  backupProviderUsed: boolean;
+}
+
+interface WeatherCacheEntry {
+  expiresAt: number;
+  payload: NormalizedWeatherPayload;
+}
+
+type FetchFn = typeof fetch;
+
+const weatherCache = new Map<string, WeatherCacheEntry>();
+let customFetchForTesting: FetchFn | null = null;
+
+export function setWeatherFetchForTesting(fetchImpl: FetchFn | null): void {
+  customFetchForTesting = fetchImpl;
+}
+
+export function clearWeatherCache(): void {
+  weatherCache.clear();
+}
+
+export function getWeatherCacheSize(): number {
+  return weatherCache.size;
+}
+
+function getActiveFetch(): FetchFn {
+  return customFetchForTesting ?? globalThis.fetch;
+}
+
+function getWeatherTimeoutMs(): number {
+  const parsed = Number(process.env.WEATHER_TIMEOUT_MS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_WEATHER_TIMEOUT_MS;
+}
+
+function getWeatherCacheTtlMs(): number {
+  const raw = process.env.WEATHER_CACHE_TTL_MS;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_WEATHER_CACHE_TTL_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_WEATHER_CACHE_TTL_MS;
+}
+
+function getWeatherApiKey(): string | null {
+  const key = process.env.WEATHERAPI_API_KEY?.trim();
+  return key && key.length > 0 ? key : null;
+}
+
+export function getBackupProviderStatus(): 'configured' | 'not-configured' {
+  return getWeatherApiKey() ? 'configured' : 'not-configured';
+}
+
+function normalizeMonthIndex(monthIndex: number): number {
+  return ((Math.trunc(monthIndex) % 12) + 12) % 12;
+}
+
+export function resolveRituFromCalendarAndWeather(
   monthIndex: number,
   tempC: number | null,
   humidity: number | null
 ): RituDefinition {
+  const month = normalizeMonthIndex(monthIndex);
+
   if (tempC !== null && tempC >= 32) {
     return {
       rituName: 'Grishma-like Warm Conditions',
@@ -34,7 +108,10 @@ function resolveRituFromCalendarAndWeather(
     };
   }
 
-  if (humidity !== null && humidity >= 78 && monthIndex >= 5 && monthIndex <= 8) {
+  if (
+    (humidity !== null && humidity >= 78 && month >= 5 && month <= 8) ||
+    (month === 6 || month === 7)
+  ) {
     return {
       rituName: 'Varsha (Monsoon / Humid)',
       rituNameHi: 'वर्षा ऋतु (नमी युक्त मौसम)',
@@ -52,7 +129,7 @@ function resolveRituFromCalendarAndWeather(
     };
   }
 
-  if (monthIndex === 10 || monthIndex === 11) {
+  if (month === 10 || month === 11) {
     return {
       rituName: 'Hemanta (Early Winter / Cool Transition)',
       rituNameHi: 'हेमन्त ऋतु (प्रारंभिक शीत)',
@@ -72,7 +149,7 @@ function resolveRituFromCalendarAndWeather(
     };
   }
 
-  if (monthIndex === 0 || monthIndex === 1) {
+  if (month === 0 || month === 1) {
     return {
       rituName: 'Shishira (Late Winter)',
       rituNameHi: 'शिशिर ऋतु (शीत काल)',
@@ -90,7 +167,7 @@ function resolveRituFromCalendarAndWeather(
     };
   }
 
-  if (monthIndex === 2 || monthIndex === 3) {
+  if (month === 2 || month === 3) {
     return {
       rituName: 'Vasanta (Spring)',
       rituNameHi: 'वसन्त ऋतु',
@@ -108,7 +185,7 @@ function resolveRituFromCalendarAndWeather(
     };
   }
 
-  if (monthIndex === 4 || monthIndex === 5) {
+  if (month === 4 || month === 5) {
     return {
       rituName: 'Grishma (Summer)',
       rituNameHi: 'ग्रीष्म ऋतु',
@@ -143,8 +220,8 @@ function resolveRituFromCalendarAndWeather(
   };
 }
 
-function mapWeatherCode(code: number | undefined): { en: string; hi: string } {
-  if (code === undefined) return { en: 'Seasonal estimate', hi: 'मौसमी अनुमान' };
+function mapOpenMeteoWeatherCode(code: number | null): { en: string; hi: string } {
+  if (code === null) return { en: 'Current conditions', hi: 'वर्तमान मौसम' };
   if (code === 0) return { en: 'Clear sky', hi: 'साफ़ आसमान' };
   if (code <= 3) return { en: 'Partly cloudy', hi: 'आंशिक बादल' };
   if (code <= 48) return { en: 'Misty / Foggy', hi: 'कोहरा / धुंध' };
@@ -152,6 +229,17 @@ function mapWeatherCode(code: number | undefined): { en: string; hi: string } {
   if (code <= 77) return { en: 'Cold / Snow showers', hi: 'शीत / हिमपात' };
   if (code <= 82) return { en: 'Rain showers', hi: 'बौछारें' };
   return { en: 'Thunderstorm / Changeable', hi: 'बदलता मौसम' };
+}
+
+function mapWeatherApiConditionToHindi(code: number | null, fallbackText: string): string {
+  if (code === 1000) return 'साफ़ / धूप';
+  if (code === 1003) return 'आंशिक बादल';
+  if (code === 1006 || code === 1009) return 'बादल छाए';
+  if (code === 1030 || code === 1135 || code === 1147) return 'धुंध / कोहरा';
+  if (code !== null && code >= 1150 && code <= 1201) return 'हल्की से मध्यम वर्षा';
+  if (code !== null && code >= 1240 && code <= 1246) return 'वर्षा बौछारें';
+  if (code !== null && code >= 1273) return 'गरज के साथ वर्षा';
+  return fallbackText;
 }
 
 export function applyProfileSafetyToRitu(
@@ -178,118 +266,404 @@ export function applyProfileSafetyToRitu(
   };
 }
 
+function formatDisplayCityRegion(
+  requestedCity: string,
+  isExplicitUserLocation: boolean,
+  name: string | null,
+  region: string | null,
+  country: string | null
+): string {
+  const parts: string[] = [];
+  if (name) parts.push(name);
+  if (region && region.toLowerCase() !== (name ?? '').toLowerCase()) {
+    parts.push(region);
+  }
+  if (country && country.toLowerCase() !== (region ?? '').toLowerCase()) {
+    parts.push(country);
+  }
+  const combined = parts.join(', ');
+  if (!combined) return requestedCity;
+
+  if (isExplicitUserLocation) {
+    const primaryQueryToken = requestedCity.split(',')[0]?.trim().toLowerCase() ?? '';
+    const asksForMumbai = requestedCity.toLowerCase().includes('mumbai');
+    if (!asksForMumbai && combined.toLowerCase().includes('mumbai')) {
+      return requestedCity;
+    }
+    if (primaryQueryToken && name && !name.toLowerCase().includes(primaryQueryToken) && !combined.toLowerCase().includes(primaryQueryToken)) {
+      return requestedCity;
+    }
+  }
+
+  return combined;
+}
+
+function parseOpenMeteoEpoch(timeVal: unknown): number | null {
+  if (typeof timeVal === 'number' && Number.isFinite(timeVal)) {
+    return Math.floor(timeVal);
+  }
+  if (typeof timeVal === 'string' && timeVal.trim()) {
+    const parsedMs = Date.parse(timeVal);
+    if (Number.isFinite(parsedMs)) {
+      return Math.floor(parsedMs / 1000);
+    }
+  }
+  return null;
+}
+
+async function fetchFromOpenMeteo(
+  cleanCity: string,
+  isExplicitUserLocation: boolean,
+  timeoutMs: number
+): Promise<NormalizedWeatherPayload | null> {
+  const fetchFn = getActiveFetch();
+  const parts = cleanCity
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const queryCity = parts[0] || 'Mumbai';
+  const hintParts = parts.slice(1).map((p) => p.toLowerCase());
+
+  const geoRes = await fetchFn(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(queryCity)}&count=5&language=en&format=json`,
+    { signal: AbortSignal.timeout(timeoutMs) }
+  );
+
+  if (!geoRes.ok) {
+    return null;
+  }
+
+  const geoData = (await geoRes.json()) as {
+    results?: Array<{
+      latitude?: unknown;
+      longitude?: unknown;
+      name?: unknown;
+      admin1?: unknown;
+      country?: unknown;
+    }>;
+  };
+
+  const results = Array.isArray(geoData?.results) ? geoData.results : [];
+  if (results.length === 0) {
+    return null;
+  }
+
+  const loc =
+    (hintParts.length > 0
+      ? results.find((r) => {
+          const admin1 = typeof r.admin1 === 'string' ? r.admin1 : '';
+          const country = typeof r.country === 'string' ? r.country : '';
+          const haystack = `${admin1} ${country}`.toLowerCase();
+          return hintParts.every((h) => haystack.includes(h));
+        })
+      : undefined) ?? results[0];
+
+  if (
+    !loc ||
+    typeof loc.latitude !== 'number' ||
+    !Number.isFinite(loc.latitude) ||
+    typeof loc.longitude !== 'number' ||
+    !Number.isFinite(loc.longitude) ||
+    typeof loc.name !== 'string' ||
+    loc.name.trim().length === 0
+  ) {
+    return null;
+  }
+
+  const wxRes = await fetchFn(
+    `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code`,
+    { signal: AbortSignal.timeout(timeoutMs) }
+  );
+
+  if (!wxRes.ok) {
+    return null;
+  }
+
+  const wxData = (await wxRes.json()) as {
+    current?: {
+      time?: unknown;
+      temperature_2m?: unknown;
+      relative_humidity_2m?: unknown;
+      precipitation?: unknown;
+      wind_speed_10m?: unknown;
+      weather_code?: unknown;
+    };
+  };
+
+  const current = wxData?.current;
+  if (
+    !current ||
+    typeof current.temperature_2m !== 'number' ||
+    !Number.isFinite(current.temperature_2m) ||
+    typeof current.relative_humidity_2m !== 'number' ||
+    !Number.isFinite(current.relative_humidity_2m)
+  ) {
+    return null;
+  }
+
+  const locationName = loc.name.trim();
+  const locationRegion = typeof loc.admin1 === 'string' && loc.admin1.trim() ? loc.admin1.trim() : null;
+  const locationCountry = typeof loc.country === 'string' && loc.country.trim() ? loc.country.trim() : null;
+
+  const weatherCode =
+    typeof current.weather_code === 'number' && Number.isFinite(current.weather_code)
+      ? Math.trunc(current.weather_code)
+      : null;
+  const cond = mapOpenMeteoWeatherCode(weatherCode);
+
+  return {
+    cityRegion: formatDisplayCityRegion(
+      cleanCity,
+      isExplicitUserLocation,
+      locationName,
+      locationRegion,
+      locationCountry
+    ),
+    locationName,
+    locationRegion,
+    locationCountry,
+    temperatureC: Math.round(current.temperature_2m * 10) / 10,
+    humidityPercent: Math.round(current.relative_humidity_2m),
+    precipitationMm:
+      typeof current.precipitation === 'number' && Number.isFinite(current.precipitation)
+        ? Math.round(current.precipitation * 10) / 10
+        : null,
+    windKph:
+      typeof current.wind_speed_10m === 'number' && Number.isFinite(current.wind_speed_10m)
+        ? Math.round(current.wind_speed_10m * 10) / 10
+        : null,
+    weatherCondition: cond.en,
+    weatherConditionHi: cond.hi,
+    weatherCode,
+    lastUpdatedEpoch: parseOpenMeteoEpoch(current.time),
+    weatherSource: 'open-meteo',
+    backupProviderUsed: false,
+  };
+}
+
+async function fetchFromWeatherApi(
+  cleanCity: string,
+  isExplicitUserLocation: boolean,
+  apiKey: string,
+  timeoutMs: number
+): Promise<NormalizedWeatherPayload | null> {
+  const fetchFn = getActiveFetch();
+  const endpoint = new URL('https://api.weatherapi.com/v1/current.json');
+  endpoint.searchParams.set('key', apiKey);
+  endpoint.searchParams.set('q', cleanCity);
+  endpoint.searchParams.set('aqi', 'no');
+
+  const res = await fetchFn(endpoint.toString(), {
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (!res.ok) {
+    return null;
+  }
+
+  const data = (await res.json()) as {
+    location?: {
+      name?: unknown;
+      region?: unknown;
+      country?: unknown;
+    };
+    current?: {
+      temp_c?: unknown;
+      humidity?: unknown;
+      precip_mm?: unknown;
+      wind_kph?: unknown;
+      last_updated_epoch?: unknown;
+      condition?: {
+        text?: unknown;
+        code?: unknown;
+      };
+    };
+  };
+
+  if (
+    !data?.location ||
+    typeof data.location.name !== 'string' ||
+    data.location.name.trim().length === 0 ||
+    !data?.current ||
+    typeof data.current.temp_c !== 'number' ||
+    !Number.isFinite(data.current.temp_c) ||
+    typeof data.current.humidity !== 'number' ||
+    !Number.isFinite(data.current.humidity)
+  ) {
+    return null;
+  }
+
+  const locationName = data.location.name.trim();
+  const locationRegion =
+    typeof data.location.region === 'string' && data.location.region.trim()
+      ? data.location.region.trim()
+      : null;
+  const locationCountry =
+    typeof data.location.country === 'string' && data.location.country.trim()
+      ? data.location.country.trim()
+      : null;
+
+  const conditionText =
+    typeof data.current.condition?.text === 'string' && data.current.condition.text.trim()
+      ? data.current.condition.text.trim()
+      : 'Current conditions';
+  const conditionCode =
+    typeof data.current.condition?.code === 'number' && Number.isFinite(data.current.condition.code)
+      ? Math.trunc(data.current.condition.code)
+      : null;
+
+  return {
+    cityRegion: formatDisplayCityRegion(
+      cleanCity,
+      isExplicitUserLocation,
+      locationName,
+      locationRegion,
+      locationCountry
+    ),
+    locationName,
+    locationRegion,
+    locationCountry,
+    temperatureC: Math.round(data.current.temp_c * 10) / 10,
+    humidityPercent: Math.round(data.current.humidity),
+    precipitationMm:
+      typeof data.current.precip_mm === 'number' && Number.isFinite(data.current.precip_mm)
+        ? Math.round(data.current.precip_mm * 10) / 10
+        : null,
+    windKph:
+      typeof data.current.wind_kph === 'number' && Number.isFinite(data.current.wind_kph)
+        ? Math.round(data.current.wind_kph * 10) / 10
+        : null,
+    weatherCondition: conditionText,
+    weatherConditionHi: mapWeatherApiConditionToHindi(conditionCode, conditionText),
+    weatherCode: conditionCode,
+    lastUpdatedEpoch:
+      typeof data.current.last_updated_epoch === 'number' &&
+      Number.isFinite(data.current.last_updated_epoch)
+        ? Math.trunc(data.current.last_updated_epoch)
+        : null,
+    weatherSource: 'weatherapi',
+    backupProviderUsed: true,
+  };
+}
+
+function buildSeasonalContextResponse(
+  payload: NormalizedWeatherPayload | null,
+  fallbackCity: string,
+  monthIndex: number,
+  profile?: UserProfile
+): SeasonalContext {
+  const backupProviderStatus = getBackupProviderStatus();
+
+  if (payload) {
+    const ritu = resolveRituFromCalendarAndWeather(
+      monthIndex,
+      payload.temperatureC,
+      payload.humidityPercent
+    );
+    const safeTips = applyProfileSafetyToRitu(ritu, profile);
+
+    return {
+      ...payload,
+      backupProviderStatus,
+      weatherUnavailable: false,
+      seasonalContextSource: 'calendar-ritu',
+      rituName: ritu.rituName,
+      rituNameHi: ritu.rituNameHi,
+      rituSanskrit: ritu.rituSanskrit,
+      rituSummary: ritu.rituSummary,
+      rituSummaryHi: ritu.rituSummaryHi,
+      seasonalConsiderations: safeTips.considerations,
+      seasonalConsiderationsHi: safeTips.considerationsHi,
+    };
+  }
+
+  // Both providers failed (or backup not configured after primary failure):
+  // Return explicit unavailable status with strictly null meteorological measurements
+  const calendarRitu = resolveRituFromCalendarAndWeather(monthIndex, null, null);
+  const safeFallbackTips = applyProfileSafetyToRitu(calendarRitu, profile);
+
+  return {
+    cityRegion: fallbackCity,
+    locationName: null,
+    locationRegion: null,
+    locationCountry: null,
+    temperatureC: null,
+    humidityPercent: null,
+    precipitationMm: null,
+    windKph: null,
+    weatherCondition: 'Live meteorological weather unavailable',
+    weatherConditionHi: 'लाइव मौसम डेटा उपलब्ध नहीं है',
+    weatherCode: null,
+    lastUpdatedEpoch: null,
+    weatherSource: 'unavailable',
+    backupProviderUsed: false,
+    backupProviderStatus,
+    weatherUnavailable: true,
+    seasonalContextSource: 'calendar-ritu',
+    rituName: calendarRitu.rituName,
+    rituNameHi: calendarRitu.rituNameHi,
+    rituSanskrit: calendarRitu.rituSanskrit,
+    rituSummary: calendarRitu.rituSummary,
+    rituSummaryHi: calendarRitu.rituSummaryHi,
+    seasonalConsiderations: safeFallbackTips.considerations,
+    seasonalConsiderationsHi: safeFallbackTips.considerationsHi,
+  };
+}
+
 export async function getSeasonalWeatherContext(
   cityRegion: string,
   profile?: UserProfile,
   monthOverride?: number
 ): Promise<SeasonalContext> {
-  const cleanCity = cityRegion.trim() || 'Mumbai, Maharashtra, India';
+  const trimmedInput = (cityRegion ?? '').trim();
+  const isExplicitUserLocation = trimmedInput.length > 0;
+  const cleanCity = isExplicitUserLocation ? trimmedInput : DEFAULT_WEATHER_LOCATION;
   const monthIndex = typeof monthOverride === 'number' ? monthOverride : new Date().getMonth();
 
-  try {
-    const parts = cleanCity
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean);
-    const queryCity = parts[0] || 'Mumbai';
-    const hintParts = parts.slice(1).map((p) => p.toLowerCase());
-
-    const geoRes = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(queryCity)}&count=5&language=en&format=json`,
-      { signal: AbortSignal.timeout(4000) }
-    );
-
-    if (geoRes.ok) {
-      const geoData = (await geoRes.json()) as {
-        results?: Array<{
-          latitude: number;
-          longitude: number;
-          name: string;
-          admin1?: string;
-          country?: string;
-        }>;
-      };
-      const results = geoData.results ?? [];
-      const loc =
-        (hintParts.length > 0
-          ? results.find((r) => {
-              const haystack = `${r.admin1 ?? ''} ${r.country ?? ''}`.toLowerCase();
-              return hintParts.every((h) => haystack.includes(h));
-            })
-          : undefined) ?? results[0];
-
-      if (loc) {
-        const wxRes = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,relative_humidity_2m,weather_code`,
-          { signal: AbortSignal.timeout(4000) }
-        );
-
-        if (wxRes.ok) {
-          const wxData = (await wxRes.json()) as {
-            current?: {
-              temperature_2m?: number;
-              relative_humidity_2m?: number;
-              weather_code?: number;
-            };
-          };
-          const tempC =
-            typeof wxData.current?.temperature_2m === 'number'
-              ? Math.round(wxData.current.temperature_2m * 10) / 10
-              : null;
-          const humidity =
-            typeof wxData.current?.relative_humidity_2m === 'number'
-              ? Math.round(wxData.current.relative_humidity_2m)
-              : null;
-          const cond = mapWeatherCode(wxData.current?.weather_code);
-          const ritu = resolveRituFromCalendarAndWeather(monthIndex, tempC, humidity);
-          const safeTips = applyProfileSafetyToRitu(ritu, profile);
-
-          const displayParts = [loc.name];
-          if (loc.admin1 && loc.admin1.toLowerCase() !== loc.name.toLowerCase()) {
-            displayParts.push(loc.admin1);
-          }
-          if (loc.country) {
-            displayParts.push(loc.country);
-          }
-
-          return {
-            cityRegion: displayParts.join(', '),
-            temperatureC: tempC,
-            humidityPercent: humidity,
-            weatherCondition: cond.en,
-            weatherConditionHi: cond.hi,
-            weatherSource: 'live-open-meteo',
-            rituName: ritu.rituName,
-            rituNameHi: ritu.rituNameHi,
-            rituSanskrit: ritu.rituSanskrit,
-            rituSummary: ritu.rituSummary,
-            rituSummaryHi: ritu.rituSummaryHi,
-            seasonalConsiderations: safeTips.considerations,
-            seasonalConsiderationsHi: safeTips.considerationsHi,
-          };
-        }
-      }
+  const cacheKey = cleanCity.toLowerCase();
+  const ttlMs = getWeatherCacheTtlMs();
+  if (ttlMs > 0) {
+    const cached = weatherCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return buildSeasonalContextResponse(cached.payload, cleanCity, monthIndex, profile);
     }
-  } catch (error) {
-    console.warn('Weather lookup failed, using calendar Ritu fallback:', error);
   }
 
-  const fallbackRitu = resolveRituFromCalendarAndWeather(monthIndex, null, null);
-  const safeFallbackTips = applyProfileSafetyToRitu(fallbackRitu, profile);
+  const timeoutMs = getWeatherTimeoutMs();
+  let resolvedPayload: NormalizedWeatherPayload | null = null;
 
-  return {
-    cityRegion: cleanCity,
-    temperatureC: null,
-    humidityPercent: null,
-    weatherCondition: 'Calendar-based Ritu estimate (live weather unavailable)',
-    weatherConditionHi: 'कैलेंडर आधारित ऋतु अनुमान (लाइव मौसम उपलब्ध नहीं)',
-    weatherSource: 'seasonal-fallback',
-    rituName: fallbackRitu.rituName,
-    rituNameHi: fallbackRitu.rituNameHi,
-    rituSanskrit: fallbackRitu.rituSanskrit,
-    rituSummary: fallbackRitu.rituSummary,
-    rituSummaryHi: fallbackRitu.rituSummaryHi,
-    seasonalConsiderations: safeFallbackTips.considerations,
-    seasonalConsiderationsHi: safeFallbackTips.considerationsHi,
-  };
+  // 1. Primary Provider: Open-Meteo
+  try {
+    resolvedPayload = await fetchFromOpenMeteo(cleanCity, isExplicitUserLocation, timeoutMs);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.warn(`Open-Meteo weather lookup failed (${message}); checking backup provider.`);
+  }
+
+  // 2. Automatic Backup Provider: WeatherAPI.com (only when Open-Meteo failed/incomplete)
+  if (!resolvedPayload) {
+    const weatherApiKey = getWeatherApiKey();
+    if (weatherApiKey) {
+      try {
+        resolvedPayload = await fetchFromWeatherApi(
+          cleanCity,
+          isExplicitUserLocation,
+          weatherApiKey,
+          timeoutMs
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        console.warn(`WeatherAPI backup lookup failed (${message}); weather marked unavailable.`);
+      }
+    }
+  }
+
+  if (resolvedPayload && ttlMs > 0) {
+    weatherCache.set(cacheKey, {
+      expiresAt: Date.now() + ttlMs,
+      payload: resolvedPayload,
+    });
+  }
+
+  return buildSeasonalContextResponse(resolvedPayload, cleanCity, monthIndex, profile);
 }

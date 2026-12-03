@@ -27,7 +27,10 @@ import {
 } from './server/services/safetyService.ts';
 import { semanticVerifier } from './server/services/semanticVerifierInterface.ts';
 import { verifyIngredientInsight } from './server/services/verificationService.ts';
-import { getSeasonalWeatherContext } from './server/services/weatherService.ts';
+import {
+  getBackupProviderStatus,
+  getSeasonalWeatherContext,
+} from './server/services/weatherService.ts';
 import {
   deleteScanReport,
   getProfile,
@@ -84,7 +87,10 @@ async function startServer() {
       corpusStatus: getCorpusVerificationStatus(),
       semanticVerificationStatus: semanticStatus.status,
       semanticVerificationNote: semanticStatus.note,
-      weatherProvider: 'Open-Meteo + Ritu Calendar',
+      weatherProvider:
+        getBackupProviderStatus() === 'configured'
+          ? 'Open-Meteo + WeatherAPI + Ritu Calendar'
+          : 'Open-Meteo + Ritu Calendar (WeatherAPI not configured)',
     };
     res.json(capabilities);
   });

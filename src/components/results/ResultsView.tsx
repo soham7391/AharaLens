@@ -349,22 +349,51 @@ export function ResultsView({
             <CloudSun className="w-5 h-5 text-[#FCDDEC]" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-[#FCDDEC]">
+            <p className="text-[11px] font-medium text-[#FCDDEC] mb-0.5">
+              {isHi ? 'पारंपरिक ऋतु कैलेंडर' : 'Calendar Ritu'}
+            </p>
+            <p className="text-sm font-semibold text-white">
               {isHi ? report.seasonalContext.rituNameHi : report.seasonalContext.rituName}
             </p>
-            <p className="text-xs text-[#F9D5E8] mt-0.5 font-mono-tabular">
-              {report.seasonalContext.cityRegion}
-              {report.seasonalContext.temperatureC !== null
-                ? ` · ${report.seasonalContext.temperatureC}°C`
-                : ''}
-              {report.seasonalContext.humidityPercent !== null
-                ? ` · ${report.seasonalContext.humidityPercent}% RH`
-                : ''}
-              {' · '}
-              {isHi
-                ? report.seasonalContext.weatherConditionHi
-                : report.seasonalContext.weatherCondition}
-            </p>
+            {report.seasonalContext.weatherUnavailable ||
+            report.seasonalContext.weatherSource === 'unavailable' ||
+            (report.seasonalContext.weatherSource as string) === 'seasonal-fallback' ? (
+              <div className="mt-1 space-y-0.5">
+                <p className="text-xs text-[#F9D5E8] font-mono-tabular">
+                  {report.seasonalContext.cityRegion}
+                </p>
+                <p className="text-xs text-[#FCDDEC]">
+                  {isHi
+                    ? 'लाइव मौसम डेटा उपलब्ध नहीं है। कैलेंडर-आधारित ऋतु संदर्भ दिखाया गया है।'
+                    : 'Live weather is unavailable. Showing calendar-based Ritu context.'}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-0.5 space-y-0.5">
+                <p className="text-xs text-[#F9D5E8] font-mono-tabular">
+                  {report.seasonalContext.cityRegion}
+                  {report.seasonalContext.temperatureC !== null
+                    ? ` · ${report.seasonalContext.temperatureC}°C`
+                    : ''}
+                  {report.seasonalContext.humidityPercent !== null
+                    ? ` · ${report.seasonalContext.humidityPercent}% RH`
+                    : ''}
+                  {' · '}
+                  {isHi
+                    ? report.seasonalContext.weatherConditionHi
+                    : report.seasonalContext.weatherCondition}
+                </p>
+                <p className="text-[11px] text-[#FCDDEC]">
+                  {report.seasonalContext.weatherSource === 'weatherapi'
+                    ? isHi
+                      ? 'मौसम स्रोत: WeatherAPI'
+                      : 'Weather by WeatherAPI'
+                    : isHi
+                    ? 'मौसम स्रोत: Open-Meteo'
+                    : 'Weather by Open-Meteo'}
+                </p>
+              </div>
+            )}
           </div>
           <p className="text-sm text-[#FFF5FA] leading-relaxed">
             {isHi ? report.seasonalContext.rituSummaryHi : report.seasonalContext.rituSummary}

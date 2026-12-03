@@ -127,18 +127,48 @@ export function HomeView({
             {seasonalContext ? (
               <>
                 <div>
+                  <p className="text-[11px] font-medium text-[#FCDDEC] mb-0.5">
+                    {isHi ? 'पारंपरिक ऋतु कैलेंडर' : 'Calendar Ritu'}
+                  </p>
                   <h2 className="font-display text-xl font-semibold text-white">
                     {isHi ? seasonalContext.rituNameHi : seasonalContext.rituName}
                   </h2>
-                  <p className="text-xs text-[#F9D5E8] mt-1 font-mono-tabular">
-                    {seasonalContext.cityRegion}
-                    {seasonalContext.temperatureC !== null
-                      ? ` · ${seasonalContext.temperatureC}°C`
-                      : ''}
-                    {seasonalContext.humidityPercent !== null
-                      ? ` · ${seasonalContext.humidityPercent}% RH`
-                      : ''}
-                  </p>
+
+                  {seasonalContext.weatherUnavailable ||
+                  seasonalContext.weatherSource === 'unavailable' ||
+                  (seasonalContext.weatherSource as string) === 'seasonal-fallback' ? (
+                    <div className="mt-1.5 space-y-0.5">
+                      <p className="text-xs text-[#F9D5E8] font-mono-tabular">
+                        {seasonalContext.cityRegion}
+                      </p>
+                      <p className="text-xs text-[#FCDDEC]">
+                        {isHi
+                          ? 'लाइव मौसम डेटा अभी उपलब्ध नहीं है। कैलेंडर-आधारित ऋतु संदर्भ दिखाया गया है।'
+                          : 'Live weather is currently unavailable. Showing calendar-based Ritu context.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-1 space-y-0.5">
+                      <p className="text-xs text-[#F9D5E8] font-mono-tabular">
+                        {seasonalContext.cityRegion}
+                        {seasonalContext.temperatureC !== null
+                          ? ` · ${seasonalContext.temperatureC}°C`
+                          : ''}
+                        {seasonalContext.humidityPercent !== null
+                          ? ` · ${seasonalContext.humidityPercent}% RH`
+                          : ''}
+                      </p>
+                      <p className="text-[11px] text-[#FCDDEC]">
+                        {seasonalContext.weatherSource === 'weatherapi'
+                          ? isHi
+                            ? 'मौसम स्रोत: WeatherAPI'
+                            : 'Weather by WeatherAPI'
+                          : isHi
+                          ? 'मौसम स्रोत: Open-Meteo'
+                          : 'Weather by Open-Meteo'}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-sm leading-relaxed text-[#FFF5FA]">
