@@ -1,0 +1,98 @@
+{
+  "version": "1.0.0",
+  "offlinePlaybackReady": true,
+  "bundledMp3Count": 12,
+  "totalExpectedMp3Count": 12,
+  "assets": {
+    "rasa": {
+      "conceptId": "rasa",
+      "en": {
+        "relativePath": "./audio/learn/en/rasa.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "Rasa, or Shadrasa, describes the six primary tastes perceived on the tongue: sweet (Madhura), sour (Amla), salty (Lavana), pungent (Katu), bitter (Tikta), and astringent (Kashaya). Sweet, sour, and salty tastes are classically described as nourishing and grounding, though in excess they can feel heavy or heating. Pungent, bitter, and astringent tastes are lighter and clarifying, and are commonly found in culinary spices and leafy herbs. Everyday meals traditionally aim for balanced proportions across tastes rather than relying heavily on sweet or salty foods alone. Reference: Charaka Samhita, Sutrasthana Chapter 26."
+      },
+      "hi": {
+        "relativePath": "./audio/learn/hi/rasa.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "आयुर्वेद में रस, अर्थात षड्रस, जीभ द्वारा अनुभव किए जाने वाले छह प्रमुख स्वादों को दर्शाता है: मधुर, अम्ल, लवण, कटु, तिक्त और कषाय। मधुर, अम्ल और लवण को पोषक व बलप्रद रस माना जाता है, लेकिन अधिक मात्रा में ये भारीपन या उष्णता बढ़ा सकते हैं। कटु, तिक्त और कषाय हल्के व रूक्ष रस हैं, जो सामान्यतः मसालों और जड़ी-बूटियों में मिलते हैं। संतुलित भोजन में केवल मीठे या नमकीन स्वाद पर निर्भर रहने के बजाय सभी रसों का उचित समावेश पारंपरिक माना गया है। संदर्भ: चरक संहिता, सूत्रस्थान अध्याय 26।"
+      }
+    },
+    "guna": {
+      "conceptId": "guna",
+      "en": {
+        "relativePath": "./audio/learn/en/guna.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "Guna, or Gurvadi Guna, refers to twenty observable physical and digestive qualities arranged in ten opposing pairs. Common examples include heavy (Guru) versus light (Laghu), oily or unctuous (Snigdha) versus dry (Ruksha), and cool (Shita) versus warm (Ushna). Light foods such as puffed grains and culinary spices tend to digest easily, while dense nuts or fried sweets digest more slowly. Snigdha reflects natural moisture and oiliness, whereas Ruksha describes dryness. Cooking steps like roasting, soaking, or frying also change a food's practical Guna. Reference: Ashtanga Hridaya, Sutrasthana Chapter 1."
+      },
+      "hi": {
+        "relativePath": "./audio/learn/hi/guna.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "गुण, अर्थात गुर्वादि गुण, भोजन के बीस भौतिक व कार्यात्मक गुणों को दस विपरीत जोड़ों में वर्गीकृत करते हैं। इनमें प्रमुख हैं गुरु बनाम लघु, स्निग्ध बनाम रूक्ष, और शीत बनाम उष्ण। लघु पदार्थ, जैसे मसाले या हल्के अनाज, सहजता से पचते हैं, जबकि गुरु पदार्थ पाचन में अधिक समय लेते हैं। स्निग्धता नमी और चिकनाई का संकेत देती है, जबकि रूक्षता सूखापन बढ़ाती है। भूनने, भिगोने या तलने जैसी पकाने की विधियों से भोजन के व्यावहारिक गुण बदल सकते हैं। संदर्भ: अष्टांग हृदय, सूत्रस्थान अध्याय 1।"
+      }
+    },
+    "virya": {
+      "conceptId": "virya",
+      "en": {
+        "relativePath": "./audio/learn/en/virya.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "Virya describes whether an ingredient exerts a cooling or warming physiological tendency during digestion. While initial taste gives a first clue, Virya points to deeper thermal potency, primarily grouped as Ushna (warming) and Shita (cooling). Warming ingredients such as dry ginger and black pepper are often favored in cold, damp weather, while kept moderate in intense heat. Cooling aromatics such as cardamom, fennel, and coriander infusions are traditionally chosen in warmer conditions or to balance spicy meals. Reference: Charaka Samhita, Sutrasthana Chapter 26, and Bhavaprakasha Nighantu."
+      },
+      "hi": {
+        "relativePath": "./audio/learn/hi/virya.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "वीर्य किसी खाद्य पदार्थ या द्रव्य के शरीर और पाचन पर पड़ने वाले ऊष्मा या शीतलता के प्रभाव को बताता है। इसे मुख्यतः दो प्रकार का माना गया है: उष्ण वीर्य और शीत वीर्य। सोंठ और काली मिर्च जैसे उष्ण वीर्य वाले मसाले ठंडे मौसम में उपयोगी माने जाते हैं, परंतु अधिक गर्मी में इनका प्रयोग संयमित रखा जाता है। इलायची, सौंफ, धनिया और आँवला जैसे शीत वीर्य वाले तत्व गर्म मौसम या तीखे भोजन को संतुलित करने में सहायक माने जाते हैं। संदर्भ: चरक संहिता सूत्रस्थान अध्याय 26 और भावप्रकाश निघण्टु।"
+      }
+    },
+    "vipaka": {
+      "conceptId": "vipaka",
+      "en": {
+        "relativePath": "./audio/learn/en/vipaka.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "Vipaka describes the post-digestive metabolic transformation of food after digestion finishes. It helps explain why two ingredients with similar initial tastes can act differently hours later. For example, both fresh and dry ginger taste pungent, yet dry ginger transforms to Madhura Vipaka, making it gentler than black pepper, which has Katu Vipaka. Classical texts group Vipaka into three forms: Madhura (nourishing), Amla (warming), and Katu (lightening and drying). Modern industrial additives such as maltodextrin do not have classical Vipaka records. Reference: Ashtanga Hridaya, Sutrasthana Chapter 9."
+      },
+      "hi": {
+        "relativePath": "./audio/learn/hi/vipaka.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "विपाक पाचन की पूर्ण प्रक्रिया के बाद भोजन के अंतिम रूपांतरण को दर्शाता है। यह समझाता है कि समान प्रारंभिक स्वाद वाले दो पदार्थ पाचन के बाद अलग प्रभाव कैसे दिखाते हैं। उदाहरण के लिए सोंठ कटु रस वाली होते हुए भी मधुर विपाक वाली मानी जाती है। तीन मुख्य विपाक बताए गए हैं: मधुर (पोषक), अम्ल (उष्ण) और कटु (लघु व रूक्ष)। माल्टोडेक्सट्रिन जैसे आधुनिक औद्योगिक योजकों का कोई शास्त्रीय विपाक विवरण नहीं मिलता। संदर्भ: अष्टांग हृदय, सूत्रस्थान अध्याय 9।"
+      }
+    },
+    "dinacharya": {
+      "conceptId": "dinacharya",
+      "en": {
+        "relativePath": "./audio/learn/en/dinacharya.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "Dinacharya focuses on aligning waking, meal timing, hydration, and rest with natural daily rhythms. Traditional texts emphasize eating at regular hours, keeping the main meal around midday when digestive readiness is strongest, and choosing lighter meals in the evening instead of late-night snacking. Dinacharya also encourages eating when genuine hunger is present. In modern food literacy, reading packaged ingredient labels supports this mindful habit by helping you spot hidden added sugars and high sodium between meals. Reference: Ashtanga Hridaya, Sutrasthana Chapter 2."
+      },
+      "hi": {
+        "relativePath": "./audio/learn/hi/dinacharya.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "दिनचर्या का अर्थ है जागने, भोजन करने, जल पीने और विश्राम के समय को प्राकृतिक दैनिक लय के अनुसार रखना। पारंपरिक ग्रंथों में नियमित समय पर भोजन, मध्याह्न में मुख्य आहार, रात्रि में हल्का भोजन और वास्तविक भूख लगने पर ही खाने पर बल दिया गया है। आधुनिक संदर्भ में पैकेज्ड खाद्य लेबल पढ़ना इस सजग आदत को मजबूत करता है, क्योंकि इससे छिपी हुई शर्करा और अधिक नमक की पहचान करने में सहायता मिलती है। संदर्भ: अष्टांग हृदय, सूत्रस्थान अध्याय 2।"
+      }
+    },
+    "ritucharya": {
+      "conceptId": "ritucharya",
+      "en": {
+        "relativePath": "./audio/learn/en/ritucharya.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "Ritucharya describes adapting food warmth, moisture, and spice balance across six traditional seasons: Shishira, Vasanta, Grishma, Varsha, Sharad, and Hemanta. Rather than abrupt diet changes, Ayurveda recommends shifting meals gradually during seasonal transitions, known as Ritusandhi. In cool and dry winter seasons like Hemanta and Shishira, warm, cooked, mildly unctuous meals with gentle spices such as ginger, cumin, and sesame are traditionally favored. In warmer or humid seasons like Grishma, Varsha, and Sharad, lighter foods and cooling herbs like fennel or coriander are emphasized. Reference: Charaka Samhita, Sutrasthana Chapter 6."
+      },
+      "hi": {
+        "relativePath": "./audio/learn/hi/ritucharya.mp3",
+        "available": true,
+        "status": "bundled",
+        "script": "ऋतुचर्या छह पारंपरिक ऋतुओं के अनुसार भोजन की ऊष्णता, स्निग्धता और मसालों के संतुलन को बदलने की परंपरा है। ये छह ऋतुएँ हैं शिशिर, वसंत, ग्रीष्म, वर्षा, शरद और हेमन्त। ऋतुसंधि अर्थात मौसम बदलाव के समय आहार को अचानक नहीं, बल्कि धीरे-धीरे बदलना उपयुक्त माना गया है। हेमन्त और शिशिर जैसी शीत ऋतु में गर्म, पका हुआ, हल्का स्निग्ध भोजन और अदरक, जीरा व तिल जैसे मसाले अनुकूल माने जाते हैं। ग्रीष्म, वर्षा और शरद में हल्का भोजन तथा सौंफ और धनिया जैसे शीतल मसालों को प्राथमिकता दी जाती है। संदर्भ: चरक संहिता, सूत्रस्थान अध्याय 6।"
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookOpen, Camera, FileText, Home, User } from 'lucide-react';
+import { BookOpen, Camera, FileText, Flag, Home, User } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import type { NavSection } from '../../types/ayurveda';
 
@@ -26,6 +26,7 @@ export function AppShell({
     { id: 'results', label: strings.nav.results, Icon: FileText },
     { id: 'learn', label: strings.nav.learn, Icon: BookOpen },
     { id: 'profile', label: strings.nav.profile, Icon: User },
+    { id: 'report_issue', label: strings.nav.reportIssue, Icon: Flag },
   ];
 
   return (
@@ -55,7 +56,7 @@ export function AppShell({
             {strings.brandName}
           </button>
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-7">
+          <nav aria-label="Primary navigation" className="flex items-center gap-4 lg:gap-6">
             {navItems.map((item) => {
               const isActive = activeSection === item.id;
               return (
@@ -97,7 +98,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-r from-white/95 via-[#FFF6FA]/95 to-[#FCEBF4]/95 backdrop-blur-md border-t border-[#EBC7DB] pb-safe"
       >
-        <div className="grid grid-cols-5 h-15 items-center">
+        <div className="grid grid-cols-6 h-15 items-center">
           {navItems.map(({ id, label, Icon }) => {
             const isActive = activeSection === id;
             return (
@@ -109,8 +110,8 @@ export function AppShell({
                   isActive ? 'text-[#830E50]' : 'text-[#634B59]'
                 }`}
               >
-                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.25 : 1.75} />
-                <span className={`text-[11px] leading-tight whitespace-nowrap ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.25 : 1.75} />
+                <span className={`text-[10px] sm:text-[11px] leading-[1.15] text-center px-0.5 ${isActive ? 'font-semibold' : 'font-medium'}`}>
                   {label}
                 </span>
               </button>

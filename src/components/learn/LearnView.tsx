@@ -1,7 +1,13 @@
-import { useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BookOpen, FileText, Pause, Play, RotateCcw, Volume2 } from 'lucide-react';
+import { LEARN_AUDIO_MANIFEST } from '../../data/learnAudioManifest';
 import type { AppStrings } from '../../i18n/translations';
 import type { AyurvedicConcept, Language } from '../../types/ayurveda';
+import {
+  getConceptAudioAsset,
+  LearnAudioController,
+  type LearnAudioPlaybackState,
+} from '../../utils/learnAudio';
 
 interface LearnViewProps {
   concepts: AyurvedicConcept[];
@@ -12,9 +18,39 @@ interface LearnViewProps {
 export function LearnView({ concepts, language, strings }: LearnViewProps) {
   const isHi = language === 'hi';
   const [selectedId, setSelectedId] = useState<string>('all');
+  const [expandedScripts, setExpandedScripts] = useState<Record<string, boolean>>({});
+
+  const controllerRef = useRef<LearnAudioController | null>(null);
+  if (!controllerRef.current) {
+    controllerRef.current = new LearnAudioController(LEARN_AUDIO_MANIFEST);
+  }
+
+  const [audioState, setAudioState] = useState<LearnAudioPlaybackState>(() =>
+    controllerRef.current!.getState()
+  );
+
+  useEffect(() => {
+    const controller = controllerRef.current!;
+    const unsubscribe = controller.subscribe(setAudioState);
+    return () => {
+      unsubscribe();
+      controller.stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    controllerRef.current?.setLanguage(language);
+  }, [language]);
 
   const visibleConcepts =
     selectedId === 'all' ? concepts : concepts.filter((c) => c.id === selectedId);
+
+  const toggleScript = (conceptId: string) => {
+    setExpandedScripts((prev) => ({
+      ...prev,
+      [conceptId]: !prev[conceptId],
+    }));
+  };
 
   return (
     <div className="space-y-8">
@@ -66,52 +102,147 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
 
       {/* Source-Backed Educational Concept Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {visibleConcepts.map((concept) => (
-          <article
-            key={concept.id}
-            className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/75 rounded-2xl border border-[#EBC7DB] p-6 flex flex-col justify-between gap-5 transition-all duration-200 hover:scale-[1.015] hover:shadow-md hover:shadow-[#830E50]/10"
-          >
-            <div className="space-y-4">
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-[#830E50]">{concept.sanskrit}</p>
-                <h2 className="font-display text-xl font-semibold text-[#1F1219]">
-                  {isHi ? concept.termHi : concept.term}
-                </h2>
-                <p className="text-xs font-medium text-[#634B59]">
-                  {isHi ? concept.subtitleHi : concept.subtitle}
-                </p>
-              </div>
+        {visibleConcepts.map((concept) => {
+          const asset = getConceptAudioAsset(concept.id, language, LEARN_AUDIO_MANIFEST);
+          const isActiveCard =
+            audioState.activeConceptId === concept.id && audioState.activeLanguage === language;
+          const cardStatus = isActiveCard ? audioState.status : 'stopped';
+          const isPlaying = cardStatus === 'playing';
+          const isPaused = cardStatus === 'paused';
+          const hasFeedback = audioState.missingOrPendingConceptId === concept.id;
+          const isScriptOpen = Boolean(expandedScripts[concept.id] || hasFeedback);
+          const conceptTitle = isHi ? concept.termHi : concept.term;
 
-              <p className="text-sm text-[#33202B] leading-relaxed">
-                {isHi ? concept.summaryHi : concept.summary}
-              </p>
+          const statusText = isPlaying
+            ? strings.learn.playingStatus
+            : isPaused
+            ? strings.learn.pausedStatus
+            : strings.learn.stoppedStatus;
 
-              <div className="divide-y divide-[#F2DFEA] border-t border-b border-[#F2DFEA]">
-                {concept.keyElements.map((el, idx) => (
-                  <div key={idx} className="py-3 space-y-1">
-                    <h3 className="text-xs font-semibold text-[#6D0B42]">
-                      {isHi ? el.labelHi : el.label}
-                    </h3>
-                    <p className="text-xs text-[#4A3542] leading-relaxed">
-                      {isHi ? el.descriptionHi : el.description}
-                    </p>
+          return (
+            <article
+              key={concept.id}
+              className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/75 rounded-2xl border border-[#EBC7DB] p-6 flex flex-col justify-between gap-5 transition-all duration-200 hover:scale-[1.015] hover:shadow-md hover:shadow-[#830E50]/10"
+            >
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-[#830E50]">{concept.sanskrit}</p>
+                  <h2 className="font-display text-xl font-semibold text-[#1F1219]">
+                    {conceptTitle}
+                  </h2>
+                  <p className="text-xs font-medium text-[#634B59]">
+                    {isHi ? concept.subtitleHi : concept.subtitle}
+                  </p>
+                </div>
+
+                {/* Offline Audio Player Controls */}
+                {asset && (
+                  <div className="rounded-xl border border-[#EBC7DB] bg-gradient-to-r from-[#FDF5F9] to-white p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#6D0B42] inline-flex items-center gap-1.5">
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>{strings.learn.audioSectionLabel}</span>
+                      </span>
+                      <span className="text-[11px] font-mono-tabular px-2 py-0.5 rounded-md bg-white border border-[#EBC7DB] text-[#634B59]">
+                        {statusText}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => controllerRef.current?.play(concept.id, language)}
+                        disabled={isPlaying}
+                        aria-label={`${strings.learn.playBtn} ${conceptTitle}`}
+                        className="min-h-[36px] px-3 py-1.5 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] disabled:opacity-50 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>{strings.learn.playBtn}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => controllerRef.current?.pause(concept.id)}
+                        disabled={!isPlaying}
+                        aria-label={`${strings.learn.pauseBtn} ${conceptTitle}`}
+                        className="min-h-[36px] px-3 py-1.5 bg-white hover:bg-[#FCEBF4] disabled:opacity-50 border border-[#EBC7DB] text-[#6D0B42] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>{strings.learn.pauseBtn}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => controllerRef.current?.replay(concept.id, language)}
+                        aria-label={`${strings.learn.replayBtn} ${conceptTitle}`}
+                        className="min-h-[36px] px-3 py-1.5 bg-white hover:bg-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{strings.learn.replayBtn}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleScript(concept.id)}
+                        aria-expanded={isScriptOpen}
+                        className="min-h-[36px] px-2.5 py-1.5 text-xs font-medium text-[#830E50] hover:underline inline-flex items-center gap-1 ml-auto cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>
+                          {isScriptOpen ? strings.learn.hideScriptBtn : strings.learn.showScriptBtn}
+                        </span>
+                      </button>
+                    </div>
+
+                    {hasFeedback && (
+                      <p
+                        role="status"
+                        className="text-[11px] text-[#78350F] bg-[#FFFBEB] border border-[#EBD39C] rounded-lg px-2.5 py-1.5 leading-relaxed"
+                      >
+                        {strings.learn.missingAssetFallback} ({asset.relativePath})
+                      </p>
+                    )}
+
+                    {isScriptOpen && (
+                      <p className="text-xs text-[#33202B] bg-white rounded-lg border border-[#F2DFEA] p-2.5 leading-relaxed">
+                        {asset.script}
+                      </p>
+                    )}
                   </div>
-                ))}
-              </div>
-            </div>
+                )}
 
-            <div className="flex items-start gap-2 text-xs text-[#634B59]">
-              <BookOpen className="w-4 h-4 text-[#830E50] shrink-0 mt-0.5" />
-              <span>
-                <strong className="font-semibold text-[#1F1219]">
-                  {strings.learn.referencePrefix}{' '}
-                </strong>
-                {isHi ? concept.classicalReferenceHi : concept.classicalReference}
-              </span>
-            </div>
-          </article>
-        ))}
+                <p className="text-sm text-[#33202B] leading-relaxed">
+                  {isHi ? concept.summaryHi : concept.summary}
+                </p>
+
+                <div className="divide-y divide-[#F2DFEA] border-t border-b border-[#F2DFEA]">
+                  {concept.keyElements.map((el, idx) => (
+                    <div key={idx} className="py-3 space-y-1">
+                      <h3 className="text-xs font-semibold text-[#6D0B42]">
+                        {isHi ? el.labelHi : el.label}
+                      </h3>
+                      <p className="text-xs text-[#4A3542] leading-relaxed">
+                        {isHi ? el.descriptionHi : el.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2 text-xs text-[#634B59]">
+                <BookOpen className="w-4 h-4 text-[#830E50] shrink-0 mt-0.5" />
+                <span>
+                  <strong className="font-semibold text-[#1F1219]">
+                    {strings.learn.referencePrefix}{' '}
+                  </strong>
+                  {isHi ? concept.classicalReferenceHi : concept.classicalReference}
+                </span>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </div>
   );
 }
+

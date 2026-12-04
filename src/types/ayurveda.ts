@@ -1,6 +1,6 @@
 export type Language = 'en' | 'hi';
 
-export type NavSection = 'home' | 'scan' | 'results' | 'learn' | 'profile';
+export type NavSection = 'home' | 'scan' | 'results' | 'learn' | 'profile' | 'report_issue';
 
 export type AgeBand =
   | 'prefer_not_to_say'
@@ -288,3 +288,28 @@ export interface AyurvedicConcept {
   classicalReference: string;
   classicalReferenceHi: string;
 }
+
+
+export type LearnAudioAssetStatus = 'bundled' | 'pending';
+
+export interface LearnAudioLanguageAsset {
+  relativePath: string;
+  available: boolean;
+  status: LearnAudioAssetStatus;
+  script: string;
+}
+
+export interface LearnAudioConceptEntry {
+  conceptId: string;
+  en: LearnAudioLanguageAsset;
+  hi: LearnAudioLanguageAsset;
+}
+
+export interface LearnAudioManifest {
+  version: string;
+  offlinePlaybackReady: boolean;
+  bundledMp3Count: number;
+  totalExpectedMp3Count: number;
+  assets: Record<string, LearnAudioConceptEntry>;
+}
+

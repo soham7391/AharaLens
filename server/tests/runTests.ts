@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import {
   AyurParamServiceError,
   clearAyurParamCache,
@@ -32,10 +34,28 @@ import {
 } from '../services/weatherService.ts';
 import type {
   ClassicalCitation,
+  LearnAudioManifest,
   UserProfile,
   WellnessSuggestion,
 } from '../../src/types/ayurveda.ts';
 import { CLASSICAL_DRAVYA_CORPUS } from '../data/classicalCorpus.ts';
+import {
+  COMPLAINT_FILING_STEPS,
+  FSSAI_HELPDESK_EMAIL,
+  FSSAI_HELPLINE,
+  NAV_SECTION_ORDER,
+  OFFICIAL_COMPLAINT_PORTAL_URL,
+  OFFICIAL_COMPLAINT_RESOURCES,
+  SUPPORTED_EVIDENCE_FORMATS,
+} from '../../src/data/reportIssueGuidance.ts';
+import { getStrings } from '../../src/i18n/translations.ts';
+import { LEARN_AUDIO_MANIFEST } from '../../src/data/learnAudioManifest.ts';
+import {
+  EXPECTED_LEARN_CONCEPT_IDS,
+  getConceptAudioAsset,
+  LearnAudioController,
+  type AudioElementLike,
+} from '../../src/utils/learnAudio.ts';
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
@@ -996,7 +1016,225 @@ async function main() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // 7. REPORT A FOOD ISSUE GUIDANCE & ADVISORY REMOVAL TESTS
+  // ---------------------------------------------------------------------------
+  await test('7.1 Official FSSAI links, helpline, email, and 7 complaint steps match official guidance', () => {
+    const expectedUrls = [
+      'https://foscos.fssai.gov.in/consumergrievance/Food',
+      'https://foscos.fssai.gov.in/consumergrievance/faqs',
+      'https://foscos.fssai.gov.in/consumergrievance/general-information',
+      'https://www.fssai.gov.in/about-us/grievance',
+      'https://fssai.gov.in/consumers',
+    ];
+    assert.equal(OFFICIAL_COMPLAINT_RESOURCES.length, 5);
+    assert.deepEqual(
+      OFFICIAL_COMPLAINT_RESOURCES.map((r) => r.url),
+      expectedUrls
+    );
+    for (const resource of OFFICIAL_COMPLAINT_RESOURCES) {
+      const parsed = new URL(resource.url);
+      assert.equal(parsed.protocol, 'https:');
+      assert.ok(parsed.hostname.endsWith('fssai.gov.in'));
+    }
+
+    assert.equal(OFFICIAL_COMPLAINT_PORTAL_URL, 'https://foscos.fssai.gov.in/consumergrievance/Food');
+    assert.equal(FSSAI_HELPLINE.number, '1800-11-2100');
+    assert.equal(FSSAI_HELPLINE.hoursEn, 'Operating hours: 9:00 AM to 6:00 PM');
+    assert.equal(FSSAI_HELPDESK_EMAIL, 'helpdesk-foscos@fssai.gov.in');
+    assert.deepEqual([...SUPPORTED_EVIDENCE_FORMATS], ['JPG', 'JPEG', 'PNG']);
+    assert.equal(COMPLAINT_FILING_STEPS.length, 7);
+    assert.ok(
+      COMPLAINT_FILING_STEPS[5].highlightNote?.includes('cannot be edited'),
+      'Step 6 must mention FSSAI rule that submitted complaints cannot be edited'
+    );
+  });
+
+  await test('7.2 Navigation order puts Report Issue immediately after Profile with bilingual guidance', () => {
+    assert.deepEqual([...NAV_SECTION_ORDER], [
+      'home',
+      'scan',
+      'results',
+      'learn',
+      'profile',
+      'report_issue',
+    ]);
+    assert.equal(NAV_SECTION_ORDER[4], 'profile');
+    assert.equal(NAV_SECTION_ORDER[5], 'report_issue');
+
+    const en = getStrings('en');
+    const hi = getStrings('hi');
+    assert.equal(en.nav.reportIssue, 'Report Issue');
+    assert.equal(hi.nav.reportIssue, 'समस्या रिपोर्ट');
+    assert.equal(en.reportIssue.title, 'Report a Food Issue');
+    assert.equal(
+      en.reportIssue.disclaimerBody,
+      "AharaLens provides educational guidance to help users understand the official complaint process. It does not represent FSSAI, verify or investigate complaints, submit complaints on your behalf, or guarantee a government response. Always check the official authority's latest instructions."
+    );
+    assert.equal(en.reportIssue.whenExamples.length, 7);
+    assert.equal(en.reportIssue.groupProductItems.length, 6);
+    assert.equal(en.reportIssue.groupEvidenceItems.length, 7);
+    assert.equal(en.reportIssue.groupIncidentItems.length, 5);
+
+    for (const langStrings of [en.reportIssue, hi.reportIssue]) {
+      const serialized = JSON.stringify(langStrings);
+      assert.ok(!serialized.includes('—'), 'Report Issue copy must not contain em-dashes');
+      assert.ok(!serialized.includes(';'), 'Report Issue copy must not contain semi-colons');
+    }
+  });
+
+  await test('7.3 Legacy Food Safety Alerts files and demonstration recall records are completely removed', () => {
+    const removedPaths = [
+      path.resolve(process.cwd(), 'src', 'components', 'alerts', 'FoodSafetyAlertsView.tsx'),
+      path.resolve(process.cwd(), 'server', 'data', 'advisoryRecords.ts'),
+      path.resolve(process.cwd(), 'server', 'services', 'advisoryService.ts'),
+    ];
+    for (const filePath of removedPaths) {
+      assert.equal(fs.existsSync(filePath), false, `Removed file must not exist: ${filePath}`);
+    }
+
+    const serverSource = fs.readFileSync(path.resolve(process.cwd(), 'server.ts'), 'utf8');
+    assert.ok(!serverSource.includes('/api/advisories'), 'Advisory routes must be removed from server.ts');
+    assert.ok(!serverSource.includes('advisoryMatch'), 'advisoryMatch must be removed from server.ts');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8. LEARN PAGE OFFLINE AUDIO ASSET & PLAYER TESTS
+  // ---------------------------------------------------------------------------
+  await test('8.1 Learn manifest and all 12 EN & HI MP3 files are bundled and valid on disk', () => {
+    assert.equal(LEARN_AUDIO_MANIFEST.totalExpectedMp3Count, 12);
+    assert.equal(LEARN_AUDIO_MANIFEST.bundledMp3Count, 12);
+    assert.equal(LEARN_AUDIO_MANIFEST.offlinePlaybackReady, true);
+
+    for (const conceptId of EXPECTED_LEARN_CONCEPT_IDS) {
+      for (const lang of ['en', 'hi'] as const) {
+        const asset = getConceptAudioAsset(conceptId, lang, LEARN_AUDIO_MANIFEST);
+        assert.ok(asset, `Missing ${lang.toUpperCase()} audio manifest entry for ${conceptId}`);
+        assert.equal(asset.relativePath, `./audio/learn/${lang}/${conceptId}.mp3`);
+        assert.ok(asset.script.length > 80);
+        assert.equal(asset.available, true);
+        assert.equal(asset.status, 'bundled');
+
+        const diskPath = path.resolve(process.cwd(), 'public', 'audio', 'learn', lang, `${conceptId}.mp3`);
+        assert.ok(fs.existsSync(diskPath), `Missing bundled MP3 file at ${diskPath}`);
+        const stat = fs.statSync(diskPath);
+        assert.ok(stat.size > 50000, `Expected substantial MP3 audio file at ${diskPath}, got ${stat.size} bytes`);
+      }
+    }
+  });
+
+  await test('8.2 Learn audio controller handles missing/pending files cleanly without external requests', async () => {
+    const pendingManifest: LearnAudioManifest = structuredClone(LEARN_AUDIO_MANIFEST);
+    pendingManifest.assets.rasa.en.available = false;
+    pendingManifest.assets.rasa.en.status = 'pending';
+
+    let audioCreated = 0;
+    const ctrl = new LearnAudioController(pendingManifest, (src) => {
+      audioCreated += 1;
+      return {
+        src,
+        currentTime: 0,
+        play: () => {},
+        pause: () => {},
+        onended: null,
+        onerror: null,
+      };
+    });
+
+    await ctrl.play('rasa', 'en');
+    const state = ctrl.getState();
+    assert.equal(audioCreated, 0, 'Pending MP3 must not attempt audio playback or network requests');
+    assert.equal(state.status, 'stopped');
+    assert.equal(state.missingOrPendingConceptId, 'rasa');
+    assert.equal(state.errorType, 'pending_asset');
+
+    await ctrl.play('nonexistent_concept', 'en');
+    assert.equal(ctrl.getState().errorType, 'missing_file');
+  });
+
+  await test('8.3 Bundled offline audio Play/Pause/Replay, single active track, and language switching', async () => {
+    const instances: Array<{
+      src: string;
+      currentTime: number;
+      playCalls: number;
+      pauseCalls: number;
+      el: AudioElementLike;
+    }> = [];
+
+    const ctrl = new LearnAudioController(LEARN_AUDIO_MANIFEST, (src) => {
+      const record = {
+        src,
+        currentTime: 0,
+        playCalls: 0,
+        pauseCalls: 0,
+        el: null as unknown as AudioElementLike,
+      };
+      const el: AudioElementLike = {
+        src,
+        get currentTime() {
+          return record.currentTime;
+        },
+        set currentTime(val: number) {
+          record.currentTime = val;
+        },
+        play() {
+          record.playCalls += 1;
+        },
+        pause() {
+          record.pauseCalls += 1;
+        },
+        onended: null,
+        onerror: null,
+      };
+      record.el = el;
+      instances.push(record);
+      return el;
+    });
+
+    // Play Rasa EN
+    await ctrl.play('rasa', 'en');
+    assert.equal(instances.length, 1);
+    assert.equal(instances[0].src, './audio/learn/en/rasa.mp3');
+    assert.equal(instances[0].playCalls, 1);
+    assert.equal(ctrl.getState().status, 'playing');
+
+    // Pause Rasa
+    ctrl.pause('rasa');
+    assert.equal(instances[0].pauseCalls, 1);
+    assert.equal(ctrl.getState().status, 'paused');
+
+    // Replay resets currentTime to 0 and plays again
+    instances[0].currentTime = 14;
+    await ctrl.replay('rasa', 'en');
+    assert.equal(instances[0].currentTime, 0);
+    assert.equal(instances[0].playCalls, 2);
+    assert.equal(ctrl.getState().status, 'playing');
+
+    // Playing Guna stops Rasa (single active audio rule)
+    await ctrl.play('guna', 'en');
+    assert.equal(instances.length, 2);
+    assert.equal(instances[0].pauseCalls, 2, 'First track must be paused when starting second track');
+    assert.equal(instances[1].src, './audio/learn/en/guna.mp3');
+    assert.equal(ctrl.getState().activeConceptId, 'guna');
+
+    // Switching language to Hindi stops playback and selects HI asset on next Play
+    ctrl.setLanguage('hi');
+    assert.equal(instances[1].pauseCalls, 1);
+    assert.equal(ctrl.getState().status, 'stopped');
+
+    await ctrl.play('virya', 'hi');
+    assert.equal(instances[2].src, './audio/learn/hi/virya.mp3');
+    assert.equal(ctrl.getState().activeLanguage, 'hi');
+
+    // Runtime audio error triggers missing_file fallback
+    instances[2].el.onerror?.();
+    assert.equal(ctrl.getState().status, 'stopped');
+    assert.equal(ctrl.getState().errorType, 'missing_file');
+    assert.equal(ctrl.getState().missingOrPendingConceptId, 'virya');
+  });
+
   console.log(`\nCompleted: ${passed} test(s) passed.`);
 }
 
 main();
+

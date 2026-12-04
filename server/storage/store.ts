@@ -106,3 +106,4 @@ export function deleteScanReport(id: string): boolean {
   }
   return false;
 }
+
