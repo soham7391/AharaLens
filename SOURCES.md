@@ -43,6 +43,8 @@ Before changing any record to `corpusTier: 'verified-reference'` and `expertVali
 | Service | Usage | License / Terms & Attribution |
 | --- | --- | --- |
 | **Open-Meteo Geocoding & Forecast API** (`geocoding-api.open-meteo.com`, `api.open-meteo.com`) | Dynamic live lookup of city coordinates, ambient temperature, relative humidity, and weather codes in `server/services/weatherService.ts` | Open-Meteo free API data is provided under **CC BY 4.0** for non-commercial use (commercial API license required for commercial deployments). Required attribution: *"Weather data by Open-Meteo.com"*. No static weather snapshots are bundled. |
+| **WeatherAPI.com Current Weather API** (`api.weatherapi.com`) | Optional automatic server-side backup provider when Open-Meteo fails and `WEATHERAPI_API_KEY` is configured | Subject to the operator's WeatherAPI.com plan and terms of service. API key stays strictly server-side in `process.env.WEATHERAPI_API_KEY`. |
+| **FSSAI Official Consumer Grievance Links** (`foscos.fssai.gov.in`, `fssai.gov.in`) | Outbound informational links in **Report Issue** guidance (`src/data/reportIssueGuidance.ts`) | Informational links and publicly listed official helpline/helpdesk details only; AharaLens is not affiliated with FSSAI and does not submit or proxy complaints. |
 | **Google Fonts** (`Fraunces`, `Plus Jakarta Sans`, `JetBrains Mono`, `Noto Sans Devanagari`) | Loaded via CDN `<link>` in `index.html` | Served under the **SIL Open Font License (OFL) 1.1** via Google Fonts CDN; font binaries are not bundled in the repository. |
 
 ---
@@ -53,10 +55,12 @@ The application relies on open-source npm packages installed at build/runtime (n
 - **React & React DOM** (`react`, `react-dom`) — MIT License
 - **Vite & `@vitejs/plugin-react`** — MIT License
 - **Express** (`express`) — MIT License
+- **Firebase Web SDK & Firebase Admin SDK** (`firebase`, `firebase-admin`) — Apache-2.0 License
 - **Tailwind CSS & `@tailwindcss/vite`** — MIT License
 - **Lucide React** (`lucide-react`) — ISC License
 - **Motion** (`motion`) — MIT License
 - **dotenv** — BSD-2-Clause License
 - **TypeScript** (`typescript`) — Apache-2.0 License
+- **ESLint & `@firebase/eslint-plugin-security-rules`** — MIT / Apache-2.0 Licenses
 - **tsx**, **esbuild**, **autoprefixer** — MIT License
 - **`@google/genai`** — Apache-2.0 License (present in `package.json` from initial template; **not imported or called** in application runtime, as `AyurParam-2.9B` is the required Ayurveda model).

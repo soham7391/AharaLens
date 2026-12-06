@@ -100,11 +100,29 @@ export interface OcrExtractionResponse {
   warningsHi: string[];
 }
 
+export type SourceCategory = 'primary_classical' | 'secondary_dataset' | 'demo_reference';
+
 export interface ClassicalCitation {
   evidenceId: string;
   textName: string;
   textNameHi: string;
   section: string;
+  edition?: string;
+  editionHi?: string;
+  sthana?: string;
+  sthanaHi?: string;
+  chapter?: string;
+  chapterHi?: string;
+  passageId?: string;
+  sanskritPassage?: string;
+  explanatoryGloss?: string;
+  explanatoryGlossHi?: string;
+  sourceUrl?: string;
+  licenseInfo?: string;
+  licenseInfoHi?: string;
+  attribution?: string;
+  attributionHi?: string;
+  sourceCategory?: SourceCategory;
   corpusTier: 'verified-reference' | 'demo-unverified';
   expertValidated: boolean;
   note: string;
@@ -119,6 +137,25 @@ export interface DravyagunaProperties {
   viryaHi?: string;
   vipaka?: string;
   vipakaHi?: string;
+}
+
+export type DravyagunaPropertyKey = 'rasa' | 'guna' | 'virya' | 'vipaka';
+
+export type PropertyEvidenceStatus =
+  | 'verified-primary-source'
+  | 'secondary-dataset-reference'
+  | 'demo-unverified'
+  | 'no-verified-reference';
+
+export interface PropertyEvidenceEntry {
+  propertyKey: DravyagunaPropertyKey;
+  status: PropertyEvidenceStatus;
+  values: string[];
+  valuesHi: string[];
+  evidenceIds: string[];
+  citations: ClassicalCitation[];
+  missingReason?: string;
+  missingReasonHi?: string;
 }
 
 export type EvidenceStatus =
@@ -188,11 +225,18 @@ export interface StructuredClaim {
   withheldReason?: string;
 }
 
+export interface PassportMetadataVerification {
+  botanicalStatus: PropertyEvidenceStatus;
+  sanskritStatus: PropertyEvidenceStatus;
+}
+
 export interface AyurParamIngredientInsight {
   ingredient: IdentifiedIngredient;
   evidenceStatus: EvidenceStatus;
   inferenceMode: 'live-ayurparam' | 'demo-ayurparam-adapter';
   propertiesSupported: DravyagunaProperties | null;
+  propertyEvidence?: Record<DravyagunaPropertyKey, PropertyEvidenceEntry>;
+  metadataVerification?: PassportMetadataVerification;
   verifiedClaims: StructuredClaim[];
   withheldClaimsCount: number;
   uncertaintyMessage: string | null;
@@ -240,6 +284,12 @@ export interface SeasonalContext {
   seasonalConsiderationsHi: string[];
 }
 
+export type PersonalizationFactorCategory =
+  | 'traditional_textual'
+  | 'user_preference'
+  | 'meteorological'
+  | 'deterministic_safety';
+
 export interface WellnessSuggestion {
   title: string;
   titleHi: string;
@@ -247,6 +297,56 @@ export interface WellnessSuggestion {
   detailHi: string;
   basis: string;
   safetyTags?: string[];
+  factorCategories?: PersonalizationFactorCategory[];
+  appliedFactors?: string[];
+  appliedFactorsHi?: string[];
+  sourceIds?: string[];
+  explanation?: string;
+  explanationHi?: string;
+}
+
+export interface AnalysisSummaryOverview {
+  totalSubmittedCount: number;
+  recognizedIngredientCount: number;
+  crossContactNoticeCount: number;
+  verifiedPrimaryIngredientCount: number;
+  secondarySourceIngredientCount: number;
+  demoUnverifiedIngredientCount: number;
+  unknownOrNoReferenceCount: number;
+  declaredAllergyMatchCount: number;
+  matchedAllergies: string[];
+  dietaryAlertCount: number;
+  matchedDietaryFlags: string[];
+  ocrModeUsed: 'live' | 'demo' | 'manual' | 'sample';
+  ocrUncertainties: string[];
+  ocrUncertaintiesHi: string[];
+  seasonalWeatherAvailability: 'open-meteo-live' | 'weatherapi-backup-live' | 'calendar-only-unavailable';
+  cityRegion: string;
+}
+
+export interface PersonalizationContextUsed {
+  dietaryPreferencesUsed: string[];
+  declaredAllergiesUsed: string[];
+  ageBandUsed: AgeBand | null;
+  ageBandReason?: string;
+  ageBandReasonHi?: string;
+  prakritiUsed: PrakritiSelfReported | null;
+  locationUsed: string | null;
+  weatherObserved: boolean;
+  temperatureC: number | null;
+  humidityPercent: number | null;
+  weatherCondition: string | null;
+  weatherConditionHi: string | null;
+  temperatureInfluencedSuggestion: boolean;
+  rituUsed: string | null;
+  rituUsedHi: string | null;
+  pediatricSafetyApplied: boolean;
+}
+
+export interface PersonalizationTransparency {
+  contextUsed: PersonalizationContextUsed;
+  omittedFieldsNote: string;
+  omittedFieldsNoteHi: string;
 }
 
 export interface ScanAnalysisRequest {
@@ -255,6 +355,9 @@ export interface ScanAnalysisRequest {
   userConfirmed: boolean;
   language: Language;
   sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  ocrWarnings?: string[];
+  ocrWarningsHi?: string[];
+  ocrMode?: 'live' | 'demo';
   profileContext?: Partial<ProfileContextPayload>;
 }
 
@@ -273,6 +376,8 @@ export interface ScanAnalysisReport {
   ingredientInsights: AyurParamIngredientInsight[];
   seasonalContext: SeasonalContext;
   wellnessSuggestions: WellnessSuggestion[];
+  analysisSummaryOverview?: AnalysisSummaryOverview;
+  personalizationTransparency?: PersonalizationTransparency;
   limitationsAndUncertainty: string[];
   limitationsAndUncertaintyHi: string[];
 }

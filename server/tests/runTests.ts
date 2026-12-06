@@ -18,7 +18,10 @@ import {
   identifyIngredient,
   identifyIngredients,
 } from '../services/ingredientIdentificationService.ts';
-import { buildPersonalizedSuggestions } from '../services/personalizationService.ts';
+import {
+  buildPersonalizedSuggestions,
+  buildPersonalizationTransparency,
+} from '../services/personalizationService.ts';
 import {
   buildLimitationsAndUncertainty,
   enforceSuggestionSafetyFilter,
@@ -35,10 +38,21 @@ import {
 import type {
   ClassicalCitation,
   LearnAudioManifest,
+  SeasonalContext,
   UserProfile,
   WellnessSuggestion,
 } from '../../src/types/ayurveda.ts';
-import { CLASSICAL_DRAVYA_CORPUS } from '../data/classicalCorpus.ts';
+import {
+  CLASSICAL_DRAVYA_CORPUS,
+  type ClassicalDravyaRecord,
+} from '../data/classicalCorpus.ts';
+import {
+  buildReportSummaryOverview,
+  deriveAnalysisSummaryOverview,
+  deriveMetadataVerification,
+  derivePropertyEvidenceMap,
+  validateSafeHttpUrl,
+} from '../../src/utils/evidencePassport.ts';
 import {
   COMPLAINT_FILING_STEPS,
   FSSAI_HELPDESK_EMAIL,
@@ -1497,9 +1511,483 @@ async function main() {
     assert.ok(blueprint.firestore?.['/users/{uid}/scans/{scanId}']);
   });
 
+  // ---------------------------------------------------------------------------
+  // 11. EVIDENCE PASSPORT, PROPERTY VERIFICATION & PERSONALIZATION TRANSPARENCY
+  // ---------------------------------------------------------------------------
+  await test('11.1 URL validation allows valid http/https links and blocks malformed, relative, javascript, or placeholder links', () => {
+    assert.equal(
+      validateSafeHttpUrl('https://niimh.nic.in/ebooks/echarak/'),
+      'https://niimh.nic.in/ebooks/echarak/'
+    );
+    assert.equal(
+      validateSafeHttpUrl('http://ayurveda.example-portal.gov.in/text?id=12'),
+      'http://ayurveda.example-portal.gov.in/text?id=12'
+    );
+    assert.equal(validateSafeHttpUrl(undefined), null);
+    assert.equal(validateSafeHttpUrl(''), null);
+    assert.equal(validateSafeHttpUrl('   '), null);
+    assert.equal(validateSafeHttpUrl('/relative/path'), null);
+    assert.equal(validateSafeHttpUrl('javascript:alert(1)'), null);
+    assert.equal(validateSafeHttpUrl('data:text/html,<script>'), null);
+    assert.equal(validateSafeHttpUrl('https://example.com/verse/1'), null);
+    assert.equal(validateSafeHttpUrl('http://localhost:3000/test'), null);
+    assert.equal(validateSafeHttpUrl('not a url at all'), null);
+  });
+
+  await test('11.2 Verified primary-source, secondary dataset, and demo-unverified citations classify independently', () => {
+    const identified = identifyIngredient('Turmeric');
+
+    // Primary verified classical record
+    const primaryRecord: ClassicalDravyaRecord = {
+      canonicalId: 'haridra',
+      displayName: 'Turmeric',
+      displayNameHi: 'हल्दी',
+      sanskritName: 'Haridra',
+      sanskritNameHi: 'हरिद्रा',
+      botanicalName: 'Curcuma longa',
+      category: 'botanical_spice',
+      culinaryRoleNote: 'Verified culinary note.',
+      culinaryRoleNoteHi: 'सत्यापित पाक टिप्पणी।',
+      properties: {
+        rasa: ['Tikta', 'Katu'],
+        rasaHi: ['तिक्त', 'कटु'],
+        guna: ['Ruksha', 'Laghu'],
+        gunaHi: ['रूक्ष', 'लघु'],
+        virya: 'Ushna',
+        viryaHi: 'उष्ण',
+        vipaka: 'Katu',
+        vipakaHi: 'कटु',
+      },
+      educationalSummary: 'Verified primary test summary.',
+      educationalSummaryHi: 'सत्यापित प्राथमिक परीक्षण सारांश।',
+      citations: [
+        {
+          evidenceId: 'test_primary_haridra',
+          textName: 'Bhavaprakasha Nighantu',
+          textNameHi: 'भावप्रकाश निघण्टु',
+          section: 'Haritakyadi Varga',
+          edition: 'Chaukhambha Bharati Academy Ed.',
+          sthana: 'Purvakhanda',
+          chapter: 'Haritakyadi Varga',
+          passageId: 'Verse 196',
+          sourceUrl: 'https://niimh.nic.in/ebooks/echarak/',
+          licenseInfo: 'Academic citation record',
+          sourceCategory: 'primary_classical',
+          corpusTier: 'verified-reference',
+          expertValidated: true,
+          note: 'Expert verified primary citation.',
+        },
+      ],
+    };
+
+    const primaryInsight = verifyIngredientInsight(identified, primaryRecord, {
+      inferenceMode: 'demo-ayurparam-adapter',
+      modelId: 'bharatgenai/AyurParam-2.9B',
+      candidateProperties: primaryRecord.properties,
+      candidateClaims: [],
+    });
+    assert.equal(primaryInsight.evidenceStatus, 'verified-reference');
+    const primaryPropMap = derivePropertyEvidenceMap(primaryInsight);
+    assert.equal(primaryPropMap.rasa.status, 'verified-primary-source');
+    assert.equal(primaryPropMap.guna.status, 'verified-primary-source');
+    assert.equal(primaryPropMap.virya.status, 'verified-primary-source');
+    assert.equal(primaryPropMap.vipaka.status, 'verified-primary-source');
+    assert.equal(primaryPropMap.rasa.citations[0].passageId, 'Verse 196');
+    assert.equal(
+      validateSafeHttpUrl(primaryPropMap.rasa.citations[0].sourceUrl),
+      'https://niimh.nic.in/ebooks/echarak/'
+    );
+    const primaryMeta = deriveMetadataVerification(primaryInsight);
+    assert.equal(primaryMeta.botanicalStatus, 'verified-primary-source');
+    assert.equal(primaryMeta.sanskritStatus, 'verified-primary-source');
+
+    // Secondary dataset reference
+    const secondaryRecord: ClassicalDravyaRecord = {
+      ...primaryRecord,
+      citations: [
+        {
+          ...primaryRecord.citations[0],
+          evidenceId: 'test_secondary_haridra',
+          textName: 'Ayurvedic Pharmacopoeia Dataset',
+          textNameHi: 'आयुर्वेदिक फार्माकोपिया डेटासेट',
+          sourceCategory: 'secondary_dataset',
+          corpusTier: 'verified-reference',
+          expertValidated: true,
+        },
+      ],
+    };
+    const secondaryInsight = verifyIngredientInsight(identified, secondaryRecord, {
+      inferenceMode: 'demo-ayurparam-adapter',
+      modelId: 'bharatgenai/AyurParam-2.9B',
+      candidateProperties: secondaryRecord.properties,
+      candidateClaims: [],
+    });
+    const secondaryPropMap = derivePropertyEvidenceMap(secondaryInsight);
+    assert.equal(secondaryPropMap.rasa.status, 'secondary-dataset-reference');
+    assert.equal(secondaryPropMap.vipaka.status, 'secondary-dataset-reference');
+
+    // Bundled demo-unverified record must NEVER be marked verified
+    const bundledHaridra = retrieveClassicalDravya('haridra')!;
+    const demoInsight = verifyIngredientInsight(identified, bundledHaridra, {
+      inferenceMode: 'demo-ayurparam-adapter',
+      modelId: 'bharatgenai/AyurParam-2.9B',
+      candidateProperties: bundledHaridra.properties,
+      candidateClaims: [],
+    });
+    assert.equal(demoInsight.evidenceStatus, 'demo-unverified');
+    const demoPropMap = derivePropertyEvidenceMap(demoInsight);
+    assert.equal(demoPropMap.rasa.status, 'demo-unverified');
+    assert.equal(demoPropMap.guna.status, 'demo-unverified');
+    assert.equal(demoPropMap.virya.status, 'demo-unverified');
+    assert.equal(demoPropMap.vipaka.status, 'demo-unverified');
+    assert.equal(deriveMetadataVerification(demoInsight).botanicalStatus, 'demo-unverified');
+  });
+
+  await test('11.3 Independent per-property verification separates missing, invalid, cross-ingredient, and mixed properties', () => {
+    // Live Saindhava corpus entry naturally has rasa, guna, virya (demo-unverified) and NO vipaka
+    const salt = identifyIngredient('Rock Salt');
+    const saindhavaRec = retrieveClassicalDravya('saindhava')!;
+    const saindhavaInsight = verifyIngredientInsight(salt, saindhavaRec, {
+      inferenceMode: 'demo-ayurparam-adapter',
+      modelId: 'bharatgenai/AyurParam-2.9B',
+      candidateProperties: {
+        ...saindhavaRec.properties,
+        // Even if model guesses vipaka, verificationService must reject missing vipaka
+        vipaka: 'Madhura',
+      },
+      candidateClaims: [],
+    });
+    assert.equal(saindhavaInsight.propertyEvidence?.rasa.status, 'demo-unverified');
+    assert.equal(saindhavaInsight.propertyEvidence?.virya.status, 'demo-unverified');
+    assert.equal(saindhavaInsight.propertyEvidence?.vipaka.status, 'no-verified-reference');
+    assert.equal(saindhavaInsight.propertyEvidence?.vipaka.values.length, 0);
+    assert.equal(saindhavaInsight.propertiesSupported?.vipaka, undefined);
+
+    // Mixed per-property evidenceIds on one ingredient, including invalid & cross-ingredient spoofing
+    const ginger = identifyIngredient('Ginger');
+    const mixedRecord: ClassicalDravyaRecord = {
+      canonicalId: 'shunthi',
+      displayName: 'Dry Ginger',
+      displayNameHi: 'सोंठ',
+      sanskritName: 'Shunthi',
+      sanskritNameHi: 'शुण्ठी',
+      botanicalName: 'Zingiber officinale',
+      category: 'botanical_spice',
+      properties: {
+        rasa: ['Katu'],
+        guna: ['Laghu', 'Snigdha'],
+        virya: 'Ushna',
+        vipaka: 'Madhura',
+      },
+      educationalSummary: 'Mixed per-property verification fixture.',
+      educationalSummaryHi: 'मिश्रित गुण सत्यापन परीक्षण।',
+      culinaryRoleNote: 'Culinary fixture.',
+      culinaryRoleNoteHi: 'पाक परीक्षण।',
+      propertyEvidenceIds: {
+        rasa: ['mix_primary'],
+        guna: ['mix_secondary'],
+        virya: ['mix_demo'],
+        // Cross-ingredient evidenceId ('demo_bpn_haridra' belongs to haridra) + nonexistent ID
+        vipaka: ['demo_bpn_haridra', 'nonexistent_id_999'],
+      },
+      citations: [
+        {
+          evidenceId: 'mix_primary',
+          textName: 'Charaka Samhita',
+          textNameHi: 'चरक संहिता',
+          section: 'Sutrasthana 27',
+          sourceCategory: 'primary_classical',
+          corpusTier: 'verified-reference',
+          expertValidated: true,
+          note: 'Verified primary.',
+        },
+        {
+          evidenceId: 'mix_secondary',
+          textName: 'Ayush Secondary Dataset',
+          textNameHi: 'आयुष द्वितीयक डेटासेट',
+          section: 'Monograph 12',
+          sourceCategory: 'secondary_dataset',
+          corpusTier: 'verified-reference',
+          expertValidated: true,
+          note: 'Secondary dataset.',
+        },
+        {
+          evidenceId: 'mix_demo',
+          textName: 'Demo Unverified Note',
+          textNameHi: 'डेमो संदर्भ',
+          section: 'Section A',
+          sourceCategory: 'demo_reference',
+          corpusTier: 'demo-unverified',
+          expertValidated: false,
+          note: 'Demo only.',
+        },
+      ],
+    };
+
+    const mixedInsight = verifyIngredientInsight(ginger, mixedRecord, {
+      inferenceMode: 'demo-ayurparam-adapter',
+      modelId: 'bharatgenai/AyurParam-2.9B',
+      candidateProperties: mixedRecord.properties,
+      candidateClaims: [],
+    });
+
+    assert.equal(mixedInsight.propertyEvidence?.rasa.status, 'verified-primary-source');
+    assert.equal(mixedInsight.propertyEvidence?.guna.status, 'secondary-dataset-reference');
+    assert.equal(mixedInsight.propertyEvidence?.virya.status, 'demo-unverified');
+    assert.equal(
+      mixedInsight.propertyEvidence?.vipaka.status,
+      'no-verified-reference',
+      'Cross-ingredient or nonexistent evidenceId must fall back to no-verified-reference'
+    );
+    assert.equal(mixedInsight.propertyEvidence?.vipaka.values.length, 0);
+    // Because virya is demo-unverified, overall insight must NOT claim full verified-reference
+    assert.equal(mixedInsight.evidenceStatus, 'demo-unverified');
+  });
+
+  await test('11.4 AnalysisSummaryOverview reports exact factual counts, alerts, OCR uncertainties, and no fabricated scores', () => {
+    const confirmed = ['Turmeric', 'Rock Salt', 'Sesame Seeds', 'Maltodextrin', 'Unknown Spice XYZ'];
+    const identified = identifyIngredients(confirmed);
+    const insights = identified.map((item) => {
+      const rec = retrieveClassicalDravya(item.canonicalId);
+      return verifyIngredientInsight(item, rec, {
+        inferenceMode: 'demo-ayurparam-adapter',
+        modelId: 'bharatgenai/AyurParam-2.9B',
+        candidateProperties: rec?.properties ?? null,
+        candidateClaims: [],
+      });
+    });
+
+    const profile = makeProfile({
+      declaredAllergies: ['sesame'],
+      dietaryPreferences: ['added_sugar_conscious'],
+    });
+    const alerts = evaluateSafetyAlerts(identified, profile);
+    assert.ok(
+      alerts.some((a) => a.severity === 'allergy' && a.matchedIngredient.toLowerCase().includes('sesame'))
+    );
+
+    const seasonal: SeasonalContext = {
+      cityRegion: 'Pune, Maharashtra, India',
+      locationName: 'Pune',
+      locationRegion: 'Maharashtra',
+      locationCountry: 'India',
+      temperatureC: 31,
+      humidityPercent: 45,
+      precipitationMm: 0,
+      windKph: 10,
+      weatherCondition: 'Clear',
+      weatherConditionHi: 'साफ मौसम',
+      weatherCode: 0,
+      lastUpdatedEpoch: 1764756000,
+      weatherSource: 'weatherapi',
+      backupProviderUsed: true,
+      backupProviderStatus: 'configured',
+      weatherUnavailable: false,
+      seasonalContextSource: 'calendar-ritu',
+      rituName: 'Grishma (Summer)',
+      rituNameHi: 'ग्रीष्म ऋतु',
+      rituSanskrit: 'ग्रीष्म',
+      rituSummary: 'Warm summer.',
+      rituSummaryHi: 'गर्म मौसम।',
+      seasonalConsiderations: [],
+      seasonalConsiderationsHi: [],
+    };
+
+    const summary = deriveAnalysisSummaryOverview({
+      confirmedIngredients: confirmed,
+      ingredientInsights: insights,
+      alerts,
+      seasonalContext: seasonal,
+      sourceType: 'camera_upload',
+      ocrMode: 'demo',
+      ocrWarnings: ['Sample label text was blurred on line 3.'],
+      ocrWarningsHi: ['नमूना लेबल पाठ पंक्ति 3 पर धुंधला था।'],
+    });
+
+    assert.equal(summary.totalSubmittedCount, 5);
+    assert.equal(summary.recognizedIngredientCount, 4);
+    assert.equal(summary.verifiedPrimaryIngredientCount, 0);
+    assert.equal(summary.secondarySourceIngredientCount, 0);
+    assert.equal(summary.demoUnverifiedIngredientCount, 3); // Turmeric, Rock Salt, Sesame Seeds
+    assert.equal(summary.unknownOrNoReferenceCount, 2); // Maltodextrin (no ref), Unknown Spice XYZ (unrecognized)
+    assert.equal(summary.declaredAllergyMatchCount, 1);
+    assert.ok(summary.matchedAllergies.some((m) => m.toLowerCase().includes('sesame')));
+    assert.equal(summary.seasonalWeatherAvailability, 'weatherapi-backup-live');
+    assert.ok(summary.ocrUncertainties.some((w) => w.includes('blurred on line 3')));
+
+    // Confirm summary contains no fabricated percentage or safety score fields
+    const keys = Object.keys(summary);
+    assert.ok(!keys.some((k) => /confidence|score|percent|rating/i.test(k)));
+
+    // Verify helper fallback works cleanly on reports lacking analysisSummaryOverview
+    const fallbackSummary = buildReportSummaryOverview({
+      id: 'legacy_scan',
+      createdAt: new Date().toISOString(),
+      productName: 'Legacy Item',
+      confirmedIngredients: confirmed,
+      sourceType: 'manual_entry',
+      runtimeMode: 'demo',
+      corpusStatus: 'demo-unverified',
+      semanticVerificationStatus: 'unavailable',
+      modelUsed: 'bharatgenai/AyurParam-2.9B',
+      pediatricRestricted: false,
+      alerts,
+      ingredientInsights: insights,
+      seasonalContext: seasonal,
+      wellnessSuggestions: [],
+      limitationsAndUncertainty: [],
+      limitationsAndUncertaintyHi: [],
+    });
+    assert.equal(fallbackSummary.recognizedIngredientCount, 4);
+    assert.equal(fallbackSummary.declaredAllergyMatchCount, 1);
+  });
+
+  await test('11.5 Personalization transparency exposes ONLY active context used, keeps PII private, and includes real sourceIds', () => {
+    const turmeric = identifyIngredient('Turmeric');
+    const rec = retrieveClassicalDravya(turmeric.canonicalId)!;
+    const insight = verifyIngredientInsight(turmeric, rec, {
+      inferenceMode: 'demo-ayurparam-adapter',
+      modelId: 'bharatgenai/AyurParam-2.9B',
+      candidateProperties: rec.properties,
+      candidateClaims: [],
+    });
+
+    const warmSeason: SeasonalContext = {
+      cityRegion: 'Mumbai, Maharashtra, India',
+      locationName: 'Mumbai',
+      locationRegion: 'Maharashtra',
+      locationCountry: 'India',
+      temperatureC: 33,
+      humidityPercent: 60,
+      precipitationMm: 0,
+      windKph: 12,
+      weatherCondition: 'Clear',
+      weatherConditionHi: 'साफ मौसम',
+      weatherCode: 0,
+      lastUpdatedEpoch: 1764756000,
+      weatherSource: 'open-meteo',
+      backupProviderUsed: false,
+      backupProviderStatus: 'configured',
+      weatherUnavailable: false,
+      seasonalContextSource: 'calendar-ritu',
+      rituName: 'Grishma (Summer)',
+      rituNameHi: 'ग्रीष्म ऋतु',
+      rituSanskrit: 'ग्रीष्म',
+      rituSummary: 'Summer summary.',
+      rituSummaryHi: 'ग्रीष्म सारांश।',
+      seasonalConsiderations: [],
+      seasonalConsiderationsHi: [],
+    };
+
+    const profile = makeProfile({
+      displayName: 'PrivateUserName',
+      email: 'private-secret@example.com',
+      uid: 'uid_secret_123',
+      ageBand: '31_45', // neutral adult band -> must NOT appear as used rule
+      previouslyAssessedPrakriti: 'unknown', // unknown -> must NOT appear as used rule
+      declaredAllergies: ['peanut'],
+      dietaryPreferences: ['vegetarian'],
+    });
+
+    const suggestions = buildPersonalizedSuggestions([insight], warmSeason, profile);
+    assert.ok(suggestions.length > 0);
+    const warmTip = suggestions.find((s) => s.title.includes('warming spices'));
+    assert.ok(warmTip, 'Warming spice suggestion should fire for Turmeric at 33°C');
+    assert.ok(warmTip.factorCategories?.includes('traditional_textual'));
+    assert.ok(warmTip.factorCategories?.includes('meteorological'));
+    assert.ok(
+      warmTip.sourceIds?.includes('demo_bpn_haridra'),
+      'Suggestion must list real sourceId from matching ingredient citation'
+    );
+
+    const transparency = buildPersonalizationTransparency(
+      [insight],
+      warmSeason,
+      profile,
+      suggestions,
+      []
+    );
+    assert.equal(transparency.contextUsed.ageBandUsed, null, 'Neutral 31_45 age band must remain null');
+    assert.equal(transparency.contextUsed.prakritiUsed, null, 'Unknown Prakriti must remain null');
+    assert.deepEqual(transparency.contextUsed.declaredAllergiesUsed, ['peanut']);
+    assert.deepEqual(transparency.contextUsed.dietaryPreferencesUsed, ['vegetarian']);
+    assert.equal(transparency.contextUsed.temperatureInfluencedSuggestion, true);
+
+    const serialized = JSON.stringify({ suggestions, transparency });
+    assert.ok(!serialized.includes('private-secret@example.com'), 'Email must never leak');
+    assert.ok(!serialized.includes('uid_secret_123'), 'UID must never leak');
+    assert.ok(!serialized.includes('PrivateUserName'), 'Display name must never leak');
+
+    // Pediatric override test: under_18 suppresses suggestions and sets pediatricSafetyApplied
+    const minorProfile = makeProfile({ ageBand: 'under_18' });
+    const minorSuggestions = buildPersonalizedSuggestions([insight], warmSeason, minorProfile);
+    assert.equal(minorSuggestions.length, 0);
+    const minorTransparency = buildPersonalizationTransparency(
+      [insight],
+      warmSeason,
+      minorProfile,
+      minorSuggestions,
+      []
+    );
+    assert.equal(minorTransparency.contextUsed.ageBandUsed, 'under_18');
+    assert.equal(minorTransparency.contextUsed.pediatricSafetyApplied, true);
+  });
+
+  await test('11.6 Bilingual EN and HI Evidence Passport strings are complete and free of em-dashes and semi-colons', () => {
+    const en = getStrings('en');
+    const hi = getStrings('hi');
+
+    assert.equal(en.results.analysisSummaryTitle, 'Your Analysis Summary');
+    assert.equal(hi.results.analysisSummaryTitle, 'आपका विश्लेषण सारांश');
+    assert.equal(en.results.whySeeingTitle, 'Why am I seeing these suggestions?');
+    assert.equal(hi.results.whySeeingTitle, 'आपको ये सुझाव क्यों दिखाई दे रहे हैं?');
+    assert.equal(en.results.viewOriginalSourceBtn, 'View Original Source');
+    assert.equal(hi.results.viewOriginalSourceBtn, 'मूल स्रोत देखें');
+    assert.equal(en.results.propStatusVerifiedPrimary, 'Verified primary-source evidence');
+    assert.equal(en.results.propStatusSecondaryDataset, 'Secondary dataset reference');
+    assert.equal(en.results.propStatusDemoUnverified, 'Unverified/demo record');
+    assert.equal(en.results.propStatusNoReference, 'No verified reference available');
+
+    for (const resultsStrings of [en.results, hi.results]) {
+      const serialized = JSON.stringify(resultsStrings);
+      assert.ok(!serialized.includes('—'), 'Results copy must not contain em-dashes');
+      assert.ok(!serialized.includes(';'), 'Results copy must not contain semi-colons');
+    }
+  });
+
+  await test('11.7 ResultsView never implies demo endpoint represents live AyurParam inference and cross-user isolation holds', () => {
+    const resultsViewSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'results', 'ResultsView.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      resultsViewSource.includes('Demo Reference Adapter (No Live'),
+      'Demo runtimeMode must explicitly state No Live Inference'
+    );
+    assert.ok(
+      resultsViewSource.includes('Sample Demo Endpoint'),
+      'Sample preset report must explicitly indicate Sample Demo Endpoint'
+    );
+
+    const userASanitized = sanitizeProfileContext(
+      { declaredAllergies: ['peanut'], ageBand: '31_45' },
+      'user_a_uid',
+      'a@example.com'
+    );
+    const userBSanitized = sanitizeProfileContext(
+      { declaredAllergies: ['dairy'], ageBand: '60_plus' },
+      'user_b_uid',
+      'b@example.com'
+    );
+    assert.notEqual(userASanitized.uid, userBSanitized.uid);
+    assert.deepEqual(userASanitized.declaredAllergies, ['peanut']);
+    assert.deepEqual(userBSanitized.declaredAllergies, ['dairy']);
+  });
+
   console.log(`\nCompleted: ${passed} test(s) passed.`);
 }
 
 main();
+
 
 

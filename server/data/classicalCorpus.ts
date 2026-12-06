@@ -2,6 +2,7 @@ import type {
   AyurvedicConcept,
   ClassicalCitation,
   DravyagunaProperties,
+  DravyagunaPropertyKey,
 } from '../../src/types/ayurveda.ts';
 
 export interface ClassicalDravyaRecord {
@@ -13,6 +14,7 @@ export interface ClassicalDravyaRecord {
   botanicalName?: string;
   category: 'botanical_spice' | 'whole_food' | 'sweetener_fat';
   properties: DravyagunaProperties;
+  propertyEvidenceIds?: Partial<Record<DravyagunaPropertyKey, string[]>>;
   educationalSummary: string;
   educationalSummaryHi: string;
   culinaryRoleNote: string;

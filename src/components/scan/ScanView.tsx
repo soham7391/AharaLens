@@ -56,6 +56,9 @@ export function ScanView({
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStageText, setOcrStageText] = useState('');
   const [ocrWarnings, setOcrWarnings] = useState<string[]>([]);
+  const [ocrWarningsEn, setOcrWarningsEn] = useState<string[]>([]);
+  const [ocrWarningsHi, setOcrWarningsHi] = useState<string[]>([]);
+  const [ocrModeUsed, setOcrModeUsed] = useState<'live' | 'demo' | undefined>(undefined);
   const [rawExtractedPreview, setRawExtractedPreview] = useState('');
 
   const [ingredients, setIngredients] = useState<EditableIngredient[]>([]);
@@ -162,6 +165,8 @@ export function ScanView({
   }) => {
     setErrorMsg(null);
     setOcrWarnings([]);
+    setOcrWarningsEn([]);
+    setOcrWarningsHi([]);
     setUserConfirmed(false);
     setOcrLoading(true);
     setOcrProgress(18);
@@ -210,6 +215,9 @@ export function ScanView({
       setRawExtractedPreview(response.rawExtractedText);
       setIngredients(response.ingredients);
       setOcrWarnings(isHi ? response.warningsHi : response.warnings);
+      setOcrWarningsEn(response.warnings);
+      setOcrWarningsHi(response.warningsHi);
+      setOcrModeUsed(response.mode);
     } catch (err) {
       window.clearTimeout(stageTimer1);
       window.clearTimeout(stageTimer2);
@@ -283,6 +291,9 @@ export function ScanView({
         userConfirmed: true,
         language,
         sourceType,
+        ocrWarnings: ocrWarningsEn,
+        ocrWarningsHi: ocrWarningsHi,
+        ocrMode: ocrModeUsed,
         profileContext: profile
           ? {
               declaredAllergies: profile.declaredAllergies,

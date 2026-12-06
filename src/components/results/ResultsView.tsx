@@ -4,18 +4,24 @@ import {
   Camera,
   CheckCircle2,
   CloudSun,
-  HelpCircle,
+  ExternalLink,
   Info,
   Leaf,
   LogIn,
+  ShieldAlert,
 } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import type {
-  EvidenceStatus,
+  ClassicalCitation,
   Language,
   NavSection,
+  PersonalizationFactorCategory,
   ScanAnalysisReport,
 } from '../../types/ayurveda';
+import { validateSafeHttpUrl } from '../../utils/evidencePassport';
+import { AnalysisSummarySection } from './AnalysisSummarySection';
+import { IngredientEvidencePassportCard } from './IngredientEvidencePassportCard';
+import { WhySeeingThisSection } from './WhySeeingThisSection';
 
 interface ResultsViewProps {
   report: ScanAnalysisReport | null;
@@ -24,6 +30,35 @@ interface ResultsViewProps {
   isGuest?: boolean;
   onSignInRequest?: () => void;
   onNavigate: (section: NavSection) => void;
+}
+
+function getFactorCategoryLabel(
+  category: PersonalizationFactorCategory,
+  strings: AppStrings
+): string {
+  switch (category) {
+    case 'traditional_textual':
+      return strings.results.factorTraditionalTextual;
+    case 'user_preference':
+      return strings.results.factorUserPreference;
+    case 'meteorological':
+      return strings.results.factorMeteorological;
+    case 'deterministic_safety':
+      return strings.results.factorDeterministicSafety;
+  }
+}
+
+function getFactorCategoryStyle(category: PersonalizationFactorCategory): string {
+  switch (category) {
+    case 'traditional_textual':
+      return 'bg-[#FDF2F8] border-[#EBC7DB] text-[#6D0B42]';
+    case 'user_preference':
+      return 'bg-[#EEF2FF] border-[#C7D2FE] text-[#3730A3]';
+    case 'meteorological':
+      return 'bg-[#ECFEFF] border-[#A5F3FC] text-[#155E75]';
+    case 'deterministic_safety':
+      return 'bg-[#FFF1F2] border-[#E8B4BF] text-[#881337]';
+  }
 }
 
 export function ResultsView({
@@ -71,21 +106,25 @@ export function ResultsView({
     }
   };
 
-  const getEvidenceLabel = (status: EvidenceStatus) => {
-    switch (status) {
-      case 'verified-reference':
-        return strings.results.verifiedReference;
-      case 'partial-verified-reference':
-        return strings.results.partialVerified;
-      case 'demo-unverified':
-        return strings.results.demoUnverified;
-      case 'withheld-unverified':
-        return strings.results.withheldUnverified;
-      case 'no-classical-entry':
-      default:
-        return strings.results.noClassicalEntry;
+  // Deduplicate traceable source records referenced across all ingredients
+  const uniqueSourcesMap = new Map<string, ClassicalCitation>();
+  for (const insight of report.ingredientInsights) {
+    for (const citation of insight.citations) {
+      if (!uniqueSourcesMap.has(citation.evidenceId)) {
+        uniqueSourcesMap.set(citation.evidenceId, citation);
+      }
     }
-  };
+    if (insight.propertyEvidence) {
+      for (const entry of Object.values(insight.propertyEvidence)) {
+        for (const citation of entry.citations) {
+          if (!uniqueSourcesMap.has(citation.evidenceId)) {
+            uniqueSourcesMap.set(citation.evidenceId, citation);
+          }
+        }
+      }
+    }
+  }
+  const uniqueSources = Array.from(uniqueSourcesMap.values());
 
   return (
     <div className="space-y-8">
@@ -109,48 +148,69 @@ export function ResultsView({
         </div>
       )}
 
-      {/* Report Header */}
-      <header className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4]/85 rounded-2xl border border-[#EBC7DB] p-6 md:p-7 flex flex-col md:flex-row md:items-start justify-between gap-4 shadow-sm shadow-[#830E50]/5">
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-[#830E50]">{strings.results.reportTitle}</p>
-          <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219] text-balance">
-            {report.productName}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#634B59] font-mono-tabular">
-            <span>{formatTimestamp(report.createdAt)}</span>
-            <span aria-hidden="true">·</span>
-            <span>{report.modelUsed}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {report.runtimeMode === 'live' ? 'Live AyurParam-2.9B' : 'Reference Mode'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {report.corpusStatus === 'verified-corpus'
-                ? 'Verified Corpus'
-                : 'Corpus: Unverified Reference'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {report.semanticVerificationStatus === 'available'
-                ? 'NLI Verifier: Available'
-                : 'NLI Verifier: Unavailable'}
-            </span>
+      {/* 1. Product and Ingredient Summary */}
+      <div className="space-y-4">
+        <header className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4]/85 rounded-2xl border border-[#EBC7DB] p-6 md:p-7 flex flex-col md:flex-row md:items-start justify-between gap-4 shadow-sm shadow-[#830E50]/5">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#830E50]">{strings.results.reportTitle}</p>
+            <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219] text-balance">
+              {report.productName}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#634B59] font-mono-tabular">
+              <span>{formatTimestamp(report.createdAt)}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {report.runtimeMode === 'live'
+                  ? `Live ${report.modelUsed}`
+                  : isHi
+                  ? `डेमो / संदर्भ एडाप्टर (लाइव ${report.modelUsed} अनुमान सक्रिय नहीं)`
+                  : `Demo Reference Adapter (No Live ${report.modelUsed} Inference)`}
+              </span>
+              {report.sourceType === 'sample_preset' && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{isHi ? 'सैंपल डेमो रिपोर्ट' : 'Sample Demo Endpoint'}</span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span>
+                {report.corpusStatus === 'verified-corpus'
+                  ? 'Verified Corpus'
+                  : 'Corpus: Unverified Reference'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {report.semanticVerificationStatus === 'available'
+                  ? 'NLI Verifier: Available'
+                  : 'NLI Verifier: Unavailable'}
+              </span>
+            </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('scan')}
-          className="min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-xs font-semibold rounded-xl inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] self-start shrink-0 cursor-pointer"
-        >
-          <Camera className="w-4 h-4" />
-          <span>{strings.results.scanAnother}</span>
-        </button>
-      </header>
+          <button
+            type="button"
+            onClick={() => onNavigate('scan')}
+            className="min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#FCEBF4] to-white hover:from-[#F7D7EA] hover:to-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-xs font-semibold rounded-xl inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] self-start shrink-0 cursor-pointer"
+          >
+            <Camera className="w-4 h-4" />
+            <span>{strings.results.scanAnother}</span>
+          </button>
+        </header>
 
-      {/* 1. Personal Allergy & Dietary Alerts */}
-      <section className="space-y-3">
+        <AnalysisSummarySection report={report} language={language} strings={strings} />
+
+        <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/60 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-2">
+          <h2 className="text-sm font-semibold text-[#1F1219]">
+            {strings.results.confirmedIngredientsTitle} ({report.confirmedIngredients.length})
+          </h2>
+          <p className="text-sm text-[#33202B] leading-relaxed">
+            {report.confirmedIngredients.join(' · ')}
+          </p>
+        </section>
+      </div>
+
+      {/* 2. Safety Alerts & Evidence Separation Notice */}
+      <section className="space-y-4">
         <h2 className="font-display text-xl font-semibold text-[#1F1219]">
           {strings.results.alertsTitle}
         </h2>
@@ -189,184 +249,46 @@ export function ResultsView({
             })}
           </div>
         )}
-      </section>
 
-      {/* 2. Confirmed Ingredients Overview */}
-      <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/60 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-3">
-        <h2 className="text-sm font-semibold text-[#1F1219]">
-          {strings.results.confirmedIngredientsTitle} ({report.confirmedIngredients.length})
-        </h2>
-        <p className="text-sm text-[#33202B] leading-relaxed">
-          {report.confirmedIngredients.join(' · ')}
-        </p>
-      </section>
-
-      {/* 3. Ayurvedic Ingredient Insights */}
-      <section className="space-y-4">
-        <h2 className="font-display text-xl font-semibold text-[#1F1219]">
-          {strings.results.insightsTitle}
-        </h2>
-
-        <div className="space-y-4">
-          {report.ingredientInsights.map((insight, index) => {
-            const props = insight.propertiesSupported;
-            const hasProperties = Boolean(props);
-            const displayName = isHi
-              ? insight.ingredient.displayNameHi
-              : insight.ingredient.displayName;
-
-            return (
-              <article
-                key={`${insight.ingredient.rawInput}_${index}`}
-                className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4 transition-all duration-200 hover:scale-[1.01] hover:shadow-md hover:shadow-[#830E50]/10"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-3 border-b border-[#F2DFEA]">
-                  <div>
-                    <h3 className="text-base font-semibold text-[#1F1219]">
-                      {displayName}
-                      {insight.ingredient.botanicalName && (
-                        <span className="font-normal italic text-[#634B59] text-sm ml-2">
-                          ({insight.ingredient.botanicalName})
-                        </span>
-                      )}
-                    </h3>
-                    <p className="text-xs text-[#634B59] mt-0.5">
-                      {isHi ? 'लेबल पाठ:' : 'Label entry:'} {insight.ingredient.rawInput}
-                      {insight.ingredient.sanskritName && (
-                        <>
-                          <span aria-hidden="true"> · </span>
-                          <span>
-                            {isHi
-                              ? insight.ingredient.sanskritNameHi
-                              : insight.ingredient.sanskritName}
-                          </span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`text-xs font-medium whitespace-nowrap ${
-                      insight.evidenceStatus === 'no-classical-entry' ||
-                      insight.evidenceStatus === 'withheld-unverified'
-                        ? 'text-[#634B59]'
-                        : insight.evidenceStatus === 'demo-unverified'
-                        ? 'text-[#92400E]'
-                        : 'text-[#A21464]'
-                    }`}
-                  >
-                    {getEvidenceLabel(insight.evidenceStatus)}
-                  </span>
-                </div>
-
-                {/* Structured, evidence-ID verified claims */}
-                {Array.isArray(insight.verifiedClaims) && insight.verifiedClaims.length > 0 && (
-                  <div className="space-y-2">
-                    {insight.verifiedClaims.map((claim, cIdx) => (
-                      <div key={cIdx} className="space-y-0.5">
-                        <p className="text-sm text-[#33202B] leading-relaxed">
-                          {isHi && claim.claimTextHi ? claim.claimTextHi : claim.claimText}
-                        </p>
-                        <p className="text-[11px] text-[#634B59] font-mono-tabular">
-                          [{claim.verificationStatus} · evidence: {claim.evidenceIds.join(', ')}]
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Uncertainty / withheld claims notice */}
-                {(insight.uncertaintyMessage || insight.withheldClaimsCount > 0) && (
-                  <div className="flex items-start gap-2 text-xs text-[#78350F] bg-[#FFFBEB] rounded-xl border border-[#EBD39C] p-3">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      {(isHi ? insight.uncertaintyMessageHi : insight.uncertaintyMessage) ||
-                        `${insight.withheldClaimsCount} ${strings.results.withheldClaimsNotice}`}
-                    </span>
-                  </div>
-                )}
-
-                {/* Rasa, Guna, Virya, Vipaka ONLY when supported by retrieved evidence */}
-                {hasProperties && props ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-                    {props.rasa && (
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-[#FDF2F8] to-white border border-[#EBC7DB] transition-transform duration-200 hover:scale-[1.02]">
-                        <p className="text-[11px] font-semibold text-[#6D0B42]">
-                          {strings.results.rasa}
-                        </p>
-                        <p className="text-sm font-medium text-[#1F1219] mt-1">
-                          {(isHi && props.rasaHi ? props.rasaHi : props.rasa).join(', ')}
-                        </p>
-                      </div>
-                    )}
-                    {props.guna && (
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-[#FDF2F8] to-white border border-[#EBC7DB] transition-transform duration-200 hover:scale-[1.02]">
-                        <p className="text-[11px] font-semibold text-[#6D0B42]">
-                          {strings.results.guna}
-                        </p>
-                        <p className="text-sm font-medium text-[#1F1219] mt-1">
-                          {(isHi && props.gunaHi ? props.gunaHi : props.guna).join(', ')}
-                        </p>
-                      </div>
-                    )}
-                    {props.virya && (
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-[#FDF2F8] to-white border border-[#EBC7DB] transition-transform duration-200 hover:scale-[1.02]">
-                        <p className="text-[11px] font-semibold text-[#6D0B42]">
-                          {strings.results.virya}
-                        </p>
-                        <p className="text-sm font-medium text-[#1F1219] mt-1">
-                          {isHi && props.viryaHi ? props.viryaHi : props.virya}
-                        </p>
-                      </div>
-                    )}
-                    {props.vipaka && (
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-[#FDF2F8] to-white border border-[#EBC7DB] transition-transform duration-200 hover:scale-[1.02]">
-                        <p className="text-[11px] font-semibold text-[#6D0B42]">
-                          {strings.results.vipaka}
-                        </p>
-                        <p className="text-sm font-medium text-[#1F1219] mt-1">
-                          {isHi && props.vipakaHi ? props.vipakaHi : props.vipaka}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-start gap-2 text-xs text-[#634B59] bg-[#FAF5F8] rounded-xl border border-[#F2E8EE] p-3">
-                    <HelpCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      {isHi
-                        ? 'शास्त्रीय संदर्भ उपलब्ध न होने के कारण रस, गुण, वीर्य और विपाक प्रदर्शित नहीं किए गए हैं।'
-                        : 'Rasa, Guna, Virya, and Vipaka are not displayed because no classical reference record exists for this ingredient.'}
-                    </span>
-                  </div>
-                )}
-
-                {/* Classical Source References */}
-                {insight.citations.length > 0 && (
-                  <div className="pt-2 border-t border-[#F2E8EE] flex items-start gap-2 text-xs text-[#4A3542]">
-                    <BookMarked className="w-4 h-4 text-[#A21464] shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <span className="font-semibold text-[#1F1219]">
-                        {strings.results.classicalSources}:{' '}
-                      </span>
-                      {insight.citations.map((c, cIdx) => (
-                        <span key={cIdx}>
-                          {isHi ? c.textNameHi : c.textName} ({c.section})
-                          {cIdx < insight.citations.length - 1 ? ' · ' : ''}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </article>
-            );
-          })}
+        <div className="bg-white rounded-2xl border border-[#EBC7DB] p-4 md:p-5 flex items-start gap-3">
+          <ShieldAlert className="w-5 h-5 text-[#830E50] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h3 className="text-xs font-semibold text-[#6D0B42]">
+              {strings.results.separationTitle}
+            </h3>
+            <p className="text-xs text-[#4A3542] leading-relaxed">
+              {strings.results.separationBody}
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* 4. Seasonal & Weather Context + General Wellness Suggestions */}
+      {/* 3. Ingredient Evidence Passports */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-xl font-semibold text-[#1F1219]">
+            {strings.results.insightsTitle}
+          </h2>
+          <p className="text-xs text-[#634B59] leading-relaxed">
+            {strings.results.insightsSubtitle}
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {report.ingredientInsights.map((insight, index) => (
+            <IngredientEvidencePassportCard
+              key={`${insight.ingredient.rawInput}_${index}`}
+              insight={insight}
+              language={language}
+              strings={strings}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Seasonal & Wellness Suggestions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <section className="lg:col-span-5 bg-gradient-to-br from-[#5A0736] via-[#7E0D4D] to-[#A21464] text-white rounded-2xl border border-[#830E50]/40 p-6 space-y-3 shadow-md shadow-[#6D0B42]/20 transition-all duration-200 hover:scale-[1.01]">
+        <section className="lg:col-span-5 bg-gradient-to-br from-[#5A0736] via-[#7E0D4D] to-[#A21464] text-white rounded-2xl border border-[#830E50]/40 p-6 space-y-3 shadow-md shadow-[#6D0B42]/20">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-semibold text-white">
               {strings.results.seasonalTitle}
@@ -451,41 +373,158 @@ export function ResultsView({
             </div>
           ) : (
             <div className="divide-y divide-[#F2DFEA]">
-              {report.wellnessSuggestions.map((sug, idx) => (
-                <div key={idx} className="py-3 first:pt-0 last:pb-0 space-y-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-[#1F1219]">
-                      {isHi ? sug.titleHi : sug.title}
-                    </h3>
-                    <span className="text-[11px] text-[#634B59] whitespace-nowrap">{sug.basis}</span>
+              {report.wellnessSuggestions.map((sug, idx) => {
+                const appliedFactors =
+                  isHi && sug.appliedFactorsHi
+                    ? sug.appliedFactorsHi
+                    : sug.appliedFactors ?? [];
+                const explanationText =
+                  isHi && sug.explanationHi ? sug.explanationHi : sug.explanation;
+                const categories = sug.factorCategories ?? [];
+                const sourceIds = sug.sourceIds ?? [];
+
+                return (
+                  <div key={idx} className="py-3.5 first:pt-0 last:pb-0 space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[#1F1219]">
+                        {isHi ? sug.titleHi : sug.title}
+                      </h3>
+                      <span className="text-[11px] text-[#634B59] whitespace-nowrap">
+                        {sug.basis}
+                      </span>
+                    </div>
+
+                    <p className="text-sm text-[#4A3542] leading-relaxed">
+                      {isHi ? sug.detailHi : sug.detail}
+                    </p>
+
+                    {categories.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {categories.map((cat) => (
+                          <span
+                            key={cat}
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${getFactorCategoryStyle(
+                              cat
+                            )}`}
+                          >
+                            {getFactorCategoryLabel(cat, strings)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {(appliedFactors.length > 0 || explanationText || sug.basis) && (
+                      <div className="rounded-xl bg-[#FAF5F8] border border-[#F0DCE8] p-2.5 space-y-1 text-[11px] text-[#4A3542]">
+                        {appliedFactors.length > 0 && (
+                          <p>
+                            <span className="font-semibold text-[#1F1219]">
+                              {strings.results.suggestionAppliedFactorsLabel}:{' '}
+                            </span>
+                            {appliedFactors.join(' · ')}
+                          </p>
+                        )}
+                        {explanationText && <p className="leading-relaxed">{explanationText}</p>}
+                        <p className="font-mono-tabular text-[#634B59]">
+                          <span className="font-semibold text-[#1F1219]">
+                            {strings.results.suggestionSourceIdsLabel}:{' '}
+                          </span>
+                          {sourceIds.length > 0
+                            ? sourceIds.join(', ')
+                            : strings.results.suggestionNoSpecificSourceId}
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-sm text-[#4A3542] leading-relaxed">
-                    {isHi ? sug.detailHi : sug.detail}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
       </div>
 
-      {/* 5. Clear Limitations & Uncertainty Messages */}
-      <section className="bg-gradient-to-r from-[#FDF2F8] via-[#FFF9FC] to-white rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-3">
-        <div className="flex items-center gap-2">
-          <Info className="w-4 h-4 text-[#830E50]" />
-          <h2 className="text-sm font-semibold text-[#1F1219]">
-            {strings.results.limitationsTitle}
-          </h2>
-        </div>
-        <ul className="space-y-1.5 text-xs text-[#4A3542] list-disc pl-4">
-          {(isHi ? report.limitationsAndUncertaintyHi : report.limitationsAndUncertainty).map(
-            (msg, idx) => (
-              <li key={idx} className="leading-relaxed">
-                {msg}
-              </li>
-            )
+      {/* 5. Why am I seeing this? */}
+      <WhySeeingThisSection report={report} language={language} strings={strings} />
+
+      {/* 6. Sources and Limitations */}
+      <section className="bg-gradient-to-r from-[#FDF2F8] via-[#FFF9FC] to-white rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-5">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <BookMarked className="w-4 h-4 text-[#830E50]" />
+            <h2 className="text-sm font-semibold text-[#1F1219]">
+              {strings.results.sourcesRegisterTitle} ({uniqueSources.length})
+            </h2>
+          </div>
+
+          {uniqueSources.length === 0 ? (
+            <p className="text-xs text-[#634B59]">{strings.results.sourcesRegisterEmpty}</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {uniqueSources.map((citation) => {
+                const safeUrl = validateSafeHttpUrl(citation.sourceUrl);
+                return (
+                  <div
+                    key={citation.evidenceId}
+                    className="rounded-xl bg-white border border-[#EADCE5] p-3.5 space-y-1.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-[#1F1219]">
+                        {isHi && citation.textNameHi ? citation.textNameHi : citation.textName}
+                      </p>
+                      <span className="font-mono-tabular text-[11px] text-[#634B59] shrink-0">
+                        {citation.evidenceId}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#4A3542]">
+                      {[citation.edition, citation.sthana || citation.section, citation.chapter, citation.passageId]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    <p className="text-[11px] text-[#634B59]">
+                      {citation.corpusTier === 'verified-reference' && citation.expertValidated
+                        ? citation.sourceCategory === 'secondary_dataset'
+                          ? strings.results.propStatusSecondaryDataset
+                          : strings.results.propStatusVerifiedPrimary
+                        : strings.results.propStatusDemoUnverified}
+                    </p>
+                    {safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#830E50] hover:underline pt-0.5"
+                      >
+                        <span>{strings.results.viewOriginalSourceBtn}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <p className="text-[11px] text-[#634B59]">
+                        {strings.results.sourceUrlMissingNote}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
-        </ul>
+        </div>
+
+        <div className="pt-4 border-t border-[#F0DCE8] space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Info className="w-4 h-4 text-[#830E50]" />
+            <h3 className="text-sm font-semibold text-[#1F1219]">
+              {strings.results.limitationsTitle}
+            </h3>
+          </div>
+          <ul className="space-y-1.5 text-xs text-[#4A3542] list-disc pl-4">
+            {(isHi ? report.limitationsAndUncertaintyHi : report.limitationsAndUncertainty).map(
+              (msg, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  {msg}
+                </li>
+              )
+            )}
+          </ul>
+        </div>
       </section>
     </div>
   );

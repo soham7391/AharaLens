@@ -10,36 +10,35 @@
 
 ## Features & Navigation Sections
 
-The UI uses a dark magenta, light magenta, and white gradient palette with bilingual English / Hindi support across five core sections:
+The UI uses a dark magenta, light magenta, and white gradient palette with bilingual English / Hindi support across six navigation sections (`Home | Scan | Results | Learn | Profile | Report Issue`), a public `LandingView` for guests, and one-time `OnboardingView` for new authenticated users:
 
 1. **Home (`HomeView.tsx`)**
-   - English / Hindi language selector (`English` / `हिन्दी`).
-   - Prominent **Scan Food Product** and **Learn Ayurveda Basics** actions, 3-step workflow summary, and recent scan history list.
+   - Personalized bilingual greeting (`Namaste, {FirstName}!` / `नमस्ते, {FirstName}!`) and English / Hindi selector (`English` / `हिन्दी`).
+   - Prominent **Scan Food Product** and **Learn Ayurveda Basics** actions, 3-step workflow summary, and private UID-scoped recent scan history list.
    - Local weather and separate **Calendar Ritu** card, defaulting to **Mumbai, Maharashtra, India** when no user location is set, with explicit provider attribution (`Weather by Open-Meteo` or `Weather by WeatherAPI`) and an explicit unavailable fallback when both weather providers fail.
 2. **Scan (`ScanView.tsx`)**
    - Upload or webcam-capture front and back label images, paste comma-separated ingredient text, or load 3 sample packaged product presets.
    - Displays OCR extraction mode/warnings and parsed ingredient tokens.
    - Supports inline editing, deletion, and manual addition of ingredients with a **mandatory user confirmation checkbox** before analysis.
 3. **Results (`ResultsView.tsx`)**
-   - Report header surfacing active runtime diagnostics (`Live AyurParam-2.9B` vs `Reference Mode`, `Verified Corpus` vs `Corpus: Unverified Reference`, and `NLI Verifier: Available` vs `NLI Verifier: Unavailable`).
-   - Personal allergy, cross-contact (`"May contain..."`), unknown-ingredient, dietary, and pediatric alerts.
-   - Structured, evidence-ID-checked ingredient claims (`verifiedClaims`) and withheld-claim / uncertainty notices.
-   - *Rasa*, *Guna*, *Virya*, and *Vipaka* cards displayed **only** when supported by retrieved records.
-   - Classical source citations, safety-filtered seasonal weather + *Ritu* context, general wellness suggestions (withheld for `under_18` profiles), and explicit limitations.
+   - Organized into 6 transparent sections: (1) Product and ingredient summary including **Your Analysis Summary** (factual counts, allergy/dietary matches, OCR uncertainties, weather availability, with zero fabricated confidence percentages or safety scores), (2) Personal allergy & safety alerts with explicit evidence/safety boundary notice, (3) Expandable **Ingredient Evidence Passports** separating product-label facts, modern dietary indicators, and independent per-property verification (`Verified primary-source evidence`, `Secondary dataset reference`, `Unverified/demo record`, `No verified reference available`) for *Rasa*, *Guna*, *Virya*, and *Vipaka* with per-property source drawers and validated `"View Original Source"` links, (4) Seasonal weather + *Ritu* context and wellness suggestions tagged by factor category and real `sourceIds`, (5) Expandable **"Why am I seeing these suggestions?"** breakdown exposing only active non-PII personalization context, and (6) Traceable source register and limitations.
+   - Report header explicitly distinguishes live inference (`Live bharatgenai/AyurParam-2.9B`) from `Demo Reference Adapter (No Live Inference)` and `Sample Demo Endpoint`.
 4. **Learn (`LearnView.tsx`)**
-   - Bilingual educational cards explaining *Shadrasa*, *Gurvadi Guna*, *Virya*, *Vipaka*, *Dinacharya*, and *Ritucharya*.
+   - Bilingual educational cards explaining *Shadrasa*, *Gurvadi Guna*, *Virya*, *Vipaka*, *Dinacharya*, and *Ritucharya*, paired with bundled offline EN/HI MP3 audio (`public/audio/learn/`) and approved transcripts.
 5. **Profile (`ProfileView.tsx`)**
-   - Optional user preferences: declared allergies (dairy, gluten, peanuts, tree nuts, soy, egg, fish, shellfish, sesame, mustard, sulfites, plus custom entries), dietary preferences (vegetarian, vegan, Jain, avoid added sugar, low sodium, caffeine-free), broad age band (including `under_18` minor protection), city/region (defaults to `Mumbai, Maharashtra, India`), and optional self-reported *Prakriti*.
+   - UID-scoped preferences saved in Cloud Firestore (`users/{uid}`): display name, preferred language, declared allergies (standard + custom), dietary preferences, broad age band (`under_18` minor protection), city/region, self-reported *Prakriti*, Google sign-out, and full Cloud Firestore profile/scan deletion.
+6. **Report Issue (`ReportIssueView.tsx`)**
+   - Educational consumer guidance on when to report packaged/restaurant food issues, an interactive preparation checklist, 7 filing steps, official FSSAI FoSCoS grievance portal/FAQ/helpline links (`1800-11-2100`, `helpdesk-foscos@fssai.gov.in`), and clear non-affiliation disclaimers.
 
 ---
 
 ## Technology Stack
 
-- **Frontend**: React 19, TypeScript, Tailwind CSS v4, Vite 8, Lucide Icons
-- **Backend**: Node.js, Express 4, `tsx` (serves `/api/*` routes and mounts Vite middleware in dev)
+- **Frontend**: React 19, TypeScript, Tailwind CSS v4, Vite 8, Lucide Icons, Firebase Web SDK (Google Auth & Cloud Firestore)
+- **Backend**: Node.js, Express 4, `tsx`, `firebase-admin` (verifies Firebase ID tokens on private `/api/*` endpoints)
 - **AI Adapter**: External HTTP adapter targeting `bharatgenai/AyurParam-2.9B` (OpenAI-compatible or custom JSON payload) with no general-purpose LLM substitution
 - **Weather & Geocoding**: Open-Meteo primary provider with automatic WeatherAPI.com backup failover and separate traditional *Ritu* calendar mapping
-- **Persistence**: Local JSON state file at `.data/app-state.json` (git-ignored)
+- **Persistence**: Firebase Authentication (Google Sign-In with verified email) + UID-scoped Cloud Firestore (`users/{uid}` and immutable `users/{uid}/scans/{scanId}` protected by `firestore.rules`)
 
 ---
 
@@ -47,48 +46,54 @@ The UI uses a dark magenta, light magenta, and white gradient palette with bilin
 
 ```
 src/
-  App.tsx                        # Top-level state, language sync, error handling
+  App.tsx                        # Auth/onboarding routing, state, language sync
+  firebase.ts                    # Official Firebase Web SDK initialization
   types/ayurveda.ts              # Shared frontend/backend TypeScript contracts
   i18n/translations.ts           # Bilingual English & Hindi strings
-  services/api.ts                # Frontend REST client for /api/*
+  services/api.ts                # Frontend REST client with Firebase Bearer auth
+  services/userFirestoreService.ts  # UID-scoped Cloud Firestore profile & scan CRUD
   components/
-    layout/AppShell.tsx          # Responsive header + mobile bottom tab bar
+    layout/AppShell.tsx          # Responsive 6-item header + mobile bottom tab bar
+    landing/LandingView.tsx      # Public landing page & guest sample preview entry
+    onboarding/OnboardingView.tsx  # One-time authenticated account setup
     home/HomeView.tsx
     scan/ScanView.tsx
-    results/ResultsView.tsx
-    learn/LearnView.tsx
-    profile/ProfileView.tsx
+    results/ResultsView.tsx      # 6-section Evidence Passport & transparency layout
+    learn/LearnView.tsx          # Bilingual concepts & offline bundled MP3 player
+    profile/ProfileView.tsx      # Preferences, sign-out & Firestore data deletion
+    report/ReportIssueView.tsx   # Official FSSAI food-complaint guidance
 
-server.ts                        # Express server + API routes + Vite/static serving
+server.ts                        # Express entry point + Vite/static serving
 server/
+  app.ts                         # Express API routes & Firebase auth middleware
   data/
     classicalCorpus.ts           # 21 demo-unverified ingredient records + 6 concepts
     sampleProducts.ts            # 3 packaged product label presets
   services/
+    firebaseAuthService.ts       # Firebase Admin ID token & email_verified checker
     ocrService.ts                # External OCR adapter + raw text/sample parser
     ingredientIdentificationService.ts  # Multi-match ingredient & allergen extraction
     classicalTextService.ts      # Retrieval by canonicalId / evidenceId & corpus status
     ayurParamAdapter.ts          # External AyurParam-2.9B adapter (queue, retry, cache)
-    verificationService.ts       # Deterministic evidence-ID & safety claim verifier
+    verificationService.ts       # Independent per-property & claim verifier
     semanticVerifierInterface.ts # Unconnected stub for future multilingual NLI verifier
     safetyService.ts             # Allergy, cross-contact, dietary, unknown & pediatric guards
     weatherService.ts            # Open-Meteo primary + WeatherAPI backup + Ritu calendar
-    personalizationService.ts    # Non-diagnostic wellness suggestions + safety filter
+    personalizationService.ts    # Non-diagnostic wellness suggestions + transparency metadata
   storage/
-    store.ts                     # JSON file persistence (.data/app-state.json)
+    store.ts                     # Neutral guest profile helper & legacy store cleanup
   tests/
-    runTests.ts                  # 28 deterministic unit & mock-HTTP integration tests
+    runTests.ts                  # Automated unit & mock-HTTP integration tests
 ```
 
-### API Endpoints (`server.ts`)
+### API Endpoints (`server/app.ts`)
 
-- `GET /api/capabilities` - Non-secret runtime capabilities (`modelName`, `ayurParamConfigured`, `ayurParamMode`, `ocrMode`, `corpusStatus`, `semanticVerificationStatus`, `semanticVerificationNote`, `weatherProvider`).
-- `GET /api/samples` & `GET /api/learn` - Sample label presets and educational concepts.
-- `GET /api/weather?city=...` - Dynamic weather from Open-Meteo (with automatic WeatherAPI.com failover) plus *Ritucharya* calendar context filtered by user profile.
-- `GET /api/profile` & `PUT /api/profile` - Read/update user allergies, dietary preferences, age band, city, and self-reported *Prakriti*.
-- `GET /api/scans`, `GET /api/scans/:id`, `DELETE /api/scans/:id` - Recent scan history CRUD.
-- `POST /api/ocr/extract` - Label OCR / text extraction.
-- `POST /api/analyze` - Requires `userConfirmed: true`, runs identification, retrieval, AyurParam batch inference, deterministic verification, safety alerts, weather/personalization, and persists the report. Returns `AyurParamServiceError` HTTP status (`502`/`503`) if live AyurParam inference is misconfigured or fails (never falls back silently to demo data).
+- `GET /api/capabilities` - Public non-secret runtime capabilities (`modelName`, `ayurParamConfigured`, `ayurParamMode`, `ocrMode`, `corpusStatus`, `semanticVerificationStatus`, `semanticVerificationNote`, `weatherProvider`).
+- `GET /api/samples`, `GET /api/samples/:id/demo`, & `GET /api/learn` - Guest-safe sample label presets, neutral guest demonstration analysis, and educational concepts.
+- `GET /api/weather?city=...` - Public dynamic weather from Open-Meteo (with automatic WeatherAPI.com failover) plus neutral *Ritucharya* calendar context.
+- `POST /api/ocr/extract` - **Authenticated (`Bearer` Firebase ID token with verified email)**: Label OCR / text extraction.
+- `POST /api/analyze` - **Authenticated (`Bearer` Firebase ID token with verified email)**: Requires `userConfirmed: true`, binds strictly to verified `authUser.uid`, runs identification, retrieval, AyurParam batch inference, independent property-level verification, safety alerts, weather/personalization + transparency metadata, and returns `ScanAnalysisReport`.
+- `GET/PUT /api/profile`, `GET/DELETE /api/scans*` - Authenticated legacy routes returning HTTP `410 Gone` (`FIRESTORE_UID_SCOPED`); profiles and scans live directly in Cloud Firestore per UID.
 
 ---
 
@@ -112,7 +117,7 @@ cp .env.example .env
 # 3. Run development server (Express + Vite middleware on port 3000)
 npm run dev
 
-# 4. Run unit & mock-HTTP integration test suite (28 tests)
+# 4. Run unit & mock-HTTP integration test suite
 npm test
 
 # 5. Run TypeScript type check
@@ -258,9 +263,10 @@ To connect your own external server:
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Bilingual UI (5 views: Home, Scan, Results, Learn, Profile) | **Implemented** | React + Tailwind + Express REST API |
+| Bilingual UI (6 nav views + Landing + Onboarding) | **Implemented** | React + Tailwind + Express REST API + Evidence Passports + Offline Learn MP3s + Report Issue guidance |
+| Firebase Authentication & UID-Scoped Cloud Firestore | **Implemented** | Google Sign-In, verified-email enforcement, hardened `firestore.rules`, immutable scan docs |
 | Multi-match allergen, unknown & cross-contact extraction | **Implemented** | Covers dairy, gluten, peanuts, tree nuts, soy, egg, fish, shellfish, sesame, mustard, sulfites |
-| Deterministic claim check, safety filter & `under_18` guard | **Implemented** | Enforced across claims, seasonal tips, and wellness suggestions |
+| Deterministic claim check, per-property passport & `under_18` guard | **Implemented** | Enforced across independent properties, claims, seasonal tips, and wellness suggestions |
 | Open-Meteo primary + WeatherAPI.com failover + *Ritu* calendar | **Implemented** | Verified by unit tests (mocked HTTP) and live Open-Meteo / WeatherAPI smoke checks |
 | `AyurParam-2.9B` external adapter (queue, retries, TTL cache) | **Partially Implemented** | HTTP adapter tested against mock server, live GPU endpoint is not hosted or bundled |
 | External OCR image extraction (`OCR_SERVICE_URL`) | **Partially Implemented** | HTTP adapter implemented, falls back to manual/pasted text & sample presets when unconfigured |
@@ -270,7 +276,6 @@ To connect your own external server:
 ### Known Limitations
 
 - **Unconnected External AI & OCR Backends**: Live `AyurParam-2.9B` inference, live image OCR (`OCR_SERVICE_URL`), and independent multilingual NLI verification are not operational out of the box and require external services to be provisioned separately.
-- **Unverified & Limited Classical Coverage**: Only 21 ingredients have bundled `demo-unverified` records, and zero citations are scholar-validated against primary Sanskrit editions. Unmapped ingredients display no *Dravyaguna* properties.
-- **Single-User Storage**: State persists to a single local JSON file (`.data/app-state.json`) with no multi-user authentication or per-user access isolation.
+- **Unverified & Limited Classical Coverage**: Only 21 ingredients have bundled `demo-unverified` records, and zero citations are scholar-validated against primary Sanskrit editions. Unmapped ingredients display no *Dravyaguna* properties, and missing individual properties (such as `saindhava.vipaka`) are withheld rather than inferred.
 - **Weather Cache Window**: Normalized weather data is cached per city for up to 12 minutes (`WEATHER_CACHE_TTL_MS=720000`) before querying Open-Meteo again, though safety filters are still applied per request.
 - **Unused Template Dependency**: `package.json` still lists `@google/genai` from the starter workspace, though it is not imported or invoked anywhere in the codebase.

@@ -289,6 +289,8 @@ export async function saveUserScanToFirestore(
         ingredientInsights: report.ingredientInsights,
         seasonalContext: report.seasonalContext,
         wellnessSuggestions: report.wellnessSuggestions,
+        analysisSummaryOverview: report.analysisSummaryOverview ?? null,
+        personalizationTransparency: report.personalizationTransparency ?? null,
         limitationsAndUncertainty: report.limitationsAndUncertainty,
         limitationsAndUncertaintyHi: report.limitationsAndUncertaintyHi,
       },
@@ -366,6 +368,15 @@ function docToScanReport(docId: string, data: Record<string, unknown>): ScanAnal
     wellnessSuggestions: Array.isArray(summary.wellnessSuggestions)
       ? (summary.wellnessSuggestions as ScanAnalysisReport['wellnessSuggestions'])
       : [],
+    analysisSummaryOverview:
+      summary.analysisSummaryOverview && typeof summary.analysisSummaryOverview === 'object'
+        ? (summary.analysisSummaryOverview as ScanAnalysisReport['analysisSummaryOverview'])
+        : undefined,
+    personalizationTransparency:
+      summary.personalizationTransparency &&
+      typeof summary.personalizationTransparency === 'object'
+        ? (summary.personalizationTransparency as ScanAnalysisReport['personalizationTransparency'])
+        : undefined,
     limitationsAndUncertainty: Array.isArray(summary.limitationsAndUncertainty)
       ? (summary.limitationsAndUncertainty as string[])
       : [],

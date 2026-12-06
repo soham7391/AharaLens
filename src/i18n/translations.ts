@@ -129,6 +129,7 @@ export interface AppStrings {
     alertsTitle: string;
     noAlertsText: string;
     insightsTitle: string;
+    insightsSubtitle: string;
     verifiedReference: string;
     partialVerified: string;
     demoUnverified: string;
@@ -145,6 +146,85 @@ export interface AppStrings {
     suggestionsTitle: string;
     limitationsTitle: string;
     scanAnother: string;
+    analysisSummaryTitle: string;
+    analysisSummarySubtitle: string;
+    summaryRecognizedLabel: string;
+    summaryPrimaryVerifiedLabel: string;
+    summarySecondarySourceLabel: string;
+    summaryUnknownUnverifiedLabel: string;
+    summaryAllergyMatchesLabel: string;
+    summaryDietaryAlertsLabel: string;
+    summaryOcrUncertaintiesLabel: string;
+    summaryWeatherStatusLabel: string;
+    summaryNoUncertainties: string;
+    summaryNoneMatched: string;
+    summaryWeatherOpenMeteo: string;
+    summaryWeatherBackup: string;
+    summaryWeatherUnavailable: string;
+    separationTitle: string;
+    separationBody: string;
+    expandPassportBtn: string;
+    collapsePassportBtn: string;
+    passportBotanicalLabel: string;
+    passportSanskritLabel: string;
+    passportNotRecorded: string;
+    labelFactsTitle: string;
+    modernNutritionTitle: string;
+    classicalEvidenceTitle: string;
+    labelRawEntry: string;
+    labelCategory: string;
+    labelAllergens: string;
+    labelCrossContact: string;
+    nutritionVegan: string;
+    nutritionVegetarian: string;
+    nutritionJain: string;
+    nutritionAddedSugar: string;
+    nutritionHighSodium: string;
+    nutritionCaffeine: string;
+    triStateYes: string;
+    triStateNo: string;
+    triStateUnknown: string;
+    propStatusVerifiedPrimary: string;
+    propStatusSecondaryDataset: string;
+    propStatusDemoUnverified: string;
+    propStatusNoReference: string;
+    inspectPropertySourceBtn: string;
+    hidePropertySourceBtn: string;
+    sourceTextNameLabel: string;
+    sourceEditionLabel: string;
+    sourceSthanaLabel: string;
+    sourceChapterLabel: string;
+    sourcePassageIdLabel: string;
+    sourceRecordIdLabel: string;
+    sourceSanskritPassageLabel: string;
+    sourceGlossLabel: string;
+    sourceUrlLabel: string;
+    viewOriginalSourceBtn: string;
+    sourceUrlMissingNote: string;
+    sourceLicenseLabel: string;
+    missingPropertyNote: string;
+    whySeeingTitle: string;
+    whySeeingSubtitle: string;
+    whyExpandBtn: string;
+    whyCollapseBtn: string;
+    contextDietaryLabel: string;
+    contextAllergiesLabel: string;
+    contextAgeBandLabel: string;
+    contextPrakritiLabel: string;
+    contextLocationLabel: string;
+    contextWeatherLabel: string;
+    contextRituLabel: string;
+    contextUnusedValue: string;
+    factorTraditionalTextual: string;
+    factorUserPreference: string;
+    factorMeteorological: string;
+    factorDeterministicSafety: string;
+    suggestionAppliedFactorsLabel: string;
+    suggestionSourceIdsLabel: string;
+    suggestionNoSpecificSourceId: string;
+    sourcesRegisterTitle: string;
+    sourcesRegisterEmpty: string;
+    classicalNotClinicalNote: string;
   };
   profile: {
     title: string;
@@ -383,11 +463,13 @@ const EN_STRINGS: AppStrings = {
     alertsTitle: 'Personal allergy & dietary alerts',
     noAlertsText:
       'No matches against your currently declared allergies or dietary preferences. Always verify the physical package allergen declaration.',
-    insightsTitle: 'Ayurvedic ingredient insights',
-    verifiedReference: 'Verified classical reference',
-    partialVerified: 'Partial verified classical reference',
-    demoUnverified: 'DEMO / UNVERIFIED entry',
-    noClassicalEntry: 'No classical Ayurvedic entry',
+    insightsTitle: 'Ingredient Evidence Passports',
+    insightsSubtitle:
+      'Expand any ingredient passport to inspect product-label facts, modern dietary indicators, and independent per-property Ayurvedic source records.',
+    verifiedReference: 'Verified primary-source evidence',
+    partialVerified: 'Partial verified primary-source reference',
+    demoUnverified: 'Unverified/demo record',
+    noClassicalEntry: 'No verified reference available',
     withheldUnverified: 'Unverified claims withheld',
     withheldClaimsNotice: 'model claim(s) withheld (missing or invalid source ID).',
     pediatricNotice:
@@ -399,8 +481,93 @@ const EN_STRINGS: AppStrings = {
     classicalSources: 'Classical source references',
     seasonalTitle: 'Seasonal & local weather context',
     suggestionsTitle: 'General wellness suggestions',
-    limitationsTitle: 'Limitations & uncertainty',
+    limitationsTitle: 'Sources and limitations',
     scanAnother: 'Scan another product',
+    analysisSummaryTitle: 'Your Analysis Summary',
+    analysisSummarySubtitle:
+      'Factual summary of what this scan established without fabricated confidence scores or overall safety ratings.',
+    summaryRecognizedLabel: 'Recognized ingredients',
+    summaryPrimaryVerifiedLabel: 'Primary-source verified ingredients',
+    summarySecondarySourceLabel: 'Secondary dataset references',
+    summaryUnknownUnverifiedLabel: 'Unverified / unknown / no-reference items',
+    summaryAllergyMatchesLabel: 'Declared allergy matches',
+    summaryDietaryAlertsLabel: 'Dietary preference alerts',
+    summaryOcrUncertaintiesLabel: 'OCR & extraction uncertainties',
+    summaryWeatherStatusLabel: 'Seasonal & weather data availability',
+    summaryNoUncertainties: 'No additional OCR extraction warnings reported for this confirmed list.',
+    summaryNoneMatched: 'None matched',
+    summaryWeatherOpenMeteo: 'Live weather via Open-Meteo primary provider',
+    summaryWeatherBackup: 'Live weather via WeatherAPI backup provider',
+    summaryWeatherUnavailable: 'Weather unavailable, showing Calendar Ritu only',
+    separationTitle: 'Evidence & safety boundary',
+    separationBody:
+      'Classical Ayurvedic citations, modern nutrition flags, product-label text, personal allergy alerts, and weather observations are evaluated separately. A classical textual reference is not proof of clinical efficacy or universal safety, is not a modern medical benefit, and never overrides allergy or safety rules.',
+    expandPassportBtn: 'Inspect Evidence Passport',
+    collapsePassportBtn: 'Hide Evidence Passport',
+    passportBotanicalLabel: 'Botanical name',
+    passportSanskritLabel: 'Sanskrit equivalent',
+    passportNotRecorded: 'Not recorded',
+    labelFactsTitle: 'Product-label facts',
+    modernNutritionTitle: 'Modern dietary & nutrition indicators',
+    classicalEvidenceTitle: 'Classical Ayurvedic properties (independent per-property verification)',
+    labelRawEntry: 'Label entry',
+    labelCategory: 'Classification',
+    labelAllergens: 'Detected allergens',
+    labelCrossContact: 'Cross-contact allergens',
+    nutritionVegan: 'Vegan',
+    nutritionVegetarian: 'Vegetarian',
+    nutritionJain: 'Jain-friendly',
+    nutritionAddedSugar: 'Added sugar indicator',
+    nutritionHighSodium: 'High sodium indicator',
+    nutritionCaffeine: 'Caffeine indicator',
+    triStateYes: 'Yes',
+    triStateNo: 'No',
+    triStateUnknown: 'Unknown',
+    propStatusVerifiedPrimary: 'Verified primary-source evidence',
+    propStatusSecondaryDataset: 'Secondary dataset reference',
+    propStatusDemoUnverified: 'Unverified/demo record',
+    propStatusNoReference: 'No verified reference available',
+    inspectPropertySourceBtn: 'Inspect supporting source & passage',
+    hidePropertySourceBtn: 'Hide source details',
+    sourceTextNameLabel: 'Text / dataset',
+    sourceEditionLabel: 'Edition',
+    sourceSthanaLabel: 'Sthana / section',
+    sourceChapterLabel: 'Chapter',
+    sourcePassageIdLabel: 'Verse / passage ID',
+    sourceRecordIdLabel: 'Corpus evidence ID',
+    sourceSanskritPassageLabel: 'Original Sanskrit passage',
+    sourceGlossLabel: 'Explanatory gloss',
+    sourceUrlLabel: 'Source URL',
+    viewOriginalSourceBtn: 'View Original Source',
+    sourceUrlMissingNote:
+      'No verified external URL is attached to this record. Showing available bibliographic details without inventing a link.',
+    sourceLicenseLabel: 'Licence & attribution',
+    missingPropertyNote:
+      'Missing or ungrounded properties are explicitly marked unavailable and are never inferred from other Dravyaguna attributes.',
+    whySeeingTitle: 'Why am I seeing these suggestions?',
+    whySeeingSubtitle:
+      'Transparent breakdown of only the user preferences, weather readings, classical context, and safety rules actually used.',
+    whyExpandBtn: 'Show personalization details',
+    whyCollapseBtn: 'Hide personalization details',
+    contextDietaryLabel: 'Declared dietary preferences used',
+    contextAllergiesLabel: 'Declared food allergies checked',
+    contextAgeBandLabel: 'Age band applied',
+    contextPrakritiLabel: 'Self-reported Prakriti applied',
+    contextLocationLabel: 'Selected location',
+    contextWeatherLabel: 'Observed weather reading',
+    contextRituLabel: 'Traditional Ayurvedic Ritu',
+    contextUnusedValue: 'Not used or not provided',
+    factorTraditionalTextual: 'Traditional textual context',
+    factorUserPreference: 'User-provided preferences',
+    factorMeteorological: 'Meteorological information',
+    factorDeterministicSafety: 'Deterministic safety restrictions',
+    suggestionAppliedFactorsLabel: 'Factors applied',
+    suggestionSourceIdsLabel: 'Supporting source IDs',
+    suggestionNoSpecificSourceId: 'General literacy rule (no verse ID claimed)',
+    sourcesRegisterTitle: 'Traceable evidence records referenced in this report',
+    sourcesRegisterEmpty: 'No corpus source records were attached to items in this report.',
+    classicalNotClinicalNote:
+      'Classical textual references describe traditional Dravyaguna terminology only. They do not establish clinical efficacy, cannot treat or prevent disease, and never supersede allergy warnings.',
   },
   profile: {
     title: 'Personal Wellness Profile',
@@ -692,11 +859,13 @@ const HI_STRINGS: AppStrings = {
     alertsTitle: 'व्यक्तिगत एलर्जी व आहार चेतावनियाँ',
     noAlertsText:
       'आपकी घोषित एलर्जी या आहार प्राथमिकता से कोई टकराव नहीं मिला। कृपया पैकेट पर एलर्जी चेतावनी स्वयं अवश्य जाँचें।',
-    insightsTitle: 'आयुर्वेदिक सामग्री विवरण',
-    verifiedReference: 'सत्यापित शास्त्रीय संदर्भ',
-    partialVerified: 'आंशिक सत्यापित शास्त्रीय प्रमाण',
-    demoUnverified: 'DEMO / UNVERIFIED प्रविष्टि',
-    noClassicalEntry: 'शास्त्रीय आयुर्वेदिक प्रविष्टि नहीं',
+    insightsTitle: 'सामग्री प्रमाण पासपोर्ट',
+    insightsSubtitle:
+      'किसी भी सामग्री का पासपोर्ट खोलकर लेबल तथ्य, आधुनिक आहार संकेतक और प्रत्येक आयुर्वेदिक गुण के स्वतंत्र स्रोत रिकॉर्ड देखें।',
+    verifiedReference: 'सत्यापित प्राथमिक-स्रोत प्रमाण',
+    partialVerified: 'आंशिक सत्यापित प्राथमिक-स्रोत संदर्भ',
+    demoUnverified: 'असत्यापित / डेमो रिकॉर्ड',
+    noClassicalEntry: 'कोई सत्यापित संदर्भ उपलब्ध नहीं',
     withheldUnverified: 'असत्यापित दावे रोके गए',
     withheldClaimsNotice: 'मॉडल दावे वैध स्रोत ID के अभाव में रोक दिए गए।',
     pediatricNotice:
@@ -708,8 +877,93 @@ const HI_STRINGS: AppStrings = {
     classicalSources: 'शास्त्रीय ग्रंथ संदर्भ',
     seasonalTitle: 'मौसम व ऋतु संदर्भ',
     suggestionsTitle: 'सामान्य स्वास्थ्य सुझाव',
-    limitationsTitle: 'सीमाएँ और अनिश्चितता सूचना',
+    limitationsTitle: 'स्रोत और सीमाएँ',
     scanAnother: 'नया उत्पाद स्कैन करें',
+    analysisSummaryTitle: 'आपका विश्लेषण सारांश',
+    analysisSummarySubtitle:
+      'बिना किसी कृत्रिम प्रतिशत या सुरक्षा स्कोर के इस विश्लेषण में स्थापित तथ्यों का स्पष्ट विवरण।',
+    summaryRecognizedLabel: 'पहचानी गई सामग्री',
+    summaryPrimaryVerifiedLabel: 'प्राथमिक-स्रोत सत्यापित सामग्री',
+    summarySecondarySourceLabel: 'द्वितीयक डेटासेट संदर्भ',
+    summaryUnknownUnverifiedLabel: 'असत्यापित / अज्ञात / संदर्भ-रहित घटक',
+    summaryAllergyMatchesLabel: 'घोषित एलर्जी मिलान',
+    summaryDietaryAlertsLabel: 'आहार प्राथमिकता चेतावनियाँ',
+    summaryOcrUncertaintiesLabel: 'OCR व निष्कर्षण अनिश्चितताएँ',
+    summaryWeatherStatusLabel: 'मौसम व ऋतु डेटा स्थिति',
+    summaryNoUncertainties: 'इस पुष्ट सूची के लिए कोई अतिरिक्त OCR चेतावनी दर्ज नहीं हुई।',
+    summaryNoneMatched: 'कोई टकराव नहीं',
+    summaryWeatherOpenMeteo: 'Open-Meteo प्राथमिक प्रदाता से लाइव मौसम',
+    summaryWeatherBackup: 'WeatherAPI बैकअप प्रदाता से लाइव मौसम',
+    summaryWeatherUnavailable: 'मौसम डेटा उपलब्ध नहीं, केवल कैलेंडर ऋतु संदर्भ',
+    separationTitle: 'प्रमाण और सुरक्षा सीमा',
+    separationBody:
+      'शास्त्रीय आयुर्वेदिक संदर्भ, आधुनिक पोषण संकेतक, उत्पाद लेबल तथ्य, व्यक्तिगत एलर्जी अलर्ट और मौसम अवलोकन अलग-अलग रखे जाते हैं। कोई भी शास्त्रीय उद्धरण नैदानिक प्रभाव या पूर्ण सुरक्षा का प्रमाण नहीं है और कभी एलर्जी या सुरक्षा नियमों से ऊपर नहीं हो सकता।',
+    expandPassportBtn: 'प्रमाण पासपोर्ट देखें',
+    collapsePassportBtn: 'प्रमाण पासपोर्ट छिपाएँ',
+    passportBotanicalLabel: 'वानस्पतिक नाम',
+    passportSanskritLabel: 'संस्कृत नाम',
+    passportNotRecorded: 'दर्ज नहीं',
+    labelFactsTitle: 'उत्पाद लेबल तथ्य',
+    modernNutritionTitle: 'आधुनिक आहार व पोषण संकेतक',
+    classicalEvidenceTitle: 'शास्त्रीय आयुर्वेदिक गुण (प्रत्येक गुण का स्वतंत्र सत्यापन)',
+    labelRawEntry: 'लेबल पाठ',
+    labelCategory: 'वर्गीकरण',
+    labelAllergens: 'पहचाने गए एलर्जन',
+    labelCrossContact: 'क्रॉस-कॉन्टैक्ट एलर्जन',
+    nutritionVegan: 'वीगन (Vegan)',
+    nutritionVegetarian: 'शाकाहारी',
+    nutritionJain: 'जैन अनुकूल',
+    nutritionAddedSugar: 'अतिरिक्त शर्करा संकेत',
+    nutritionHighSodium: 'उच्च सोडियम संकेत',
+    nutritionCaffeine: 'कैफ़ीन संकेत',
+    triStateYes: 'हाँ',
+    triStateNo: 'नहीं',
+    triStateUnknown: 'अज्ञात',
+    propStatusVerifiedPrimary: 'सत्यापित प्राथमिक-स्रोत प्रमाण',
+    propStatusSecondaryDataset: 'द्वितीयक डेटासेट संदर्भ',
+    propStatusDemoUnverified: 'असत्यापित / डेमो रिकॉर्ड',
+    propStatusNoReference: 'कोई सत्यापित संदर्भ उपलब्ध नहीं',
+    inspectPropertySourceBtn: 'स्रोत व पाठ विवरण देखें',
+    hidePropertySourceBtn: 'स्रोत विवरण छिपाएँ',
+    sourceTextNameLabel: 'ग्रंथ / डेटासेट',
+    sourceEditionLabel: 'संस्करण',
+    sourceSthanaLabel: 'स्थान / अनुभाग',
+    sourceChapterLabel: 'अध्याय',
+    sourcePassageIdLabel: 'श्लोक / पाठ ID',
+    sourceRecordIdLabel: 'कोष साक्ष्य ID',
+    sourceSanskritPassageLabel: 'मूल संस्कृत पाठ',
+    sourceGlossLabel: 'समीक्षित व्याख्या',
+    sourceUrlLabel: 'स्रोत लिंक',
+    viewOriginalSourceBtn: 'मूल स्रोत देखें',
+    sourceUrlMissingNote:
+      'इस रिकॉर्ड से कोई सत्यापित बाहरी लिंक जुड़ा नहीं है। बिना नकली लिंक बनाए उपलब्ध ग्रंथ विवरण दिखाया गया है।',
+    sourceLicenseLabel: 'लाइसेंस व श्रेय',
+    missingPropertyNote:
+      'अनुपस्थित या असत्यापित गुणों को स्पष्ट रूप से अनुपलब्ध दिखाया जाता है और अन्य गुणों से कभी अनुमानित नहीं किया जाता।',
+    whySeeingTitle: 'आपको ये सुझाव क्यों दिखाई दे रहे हैं?',
+    whySeeingSubtitle:
+      'केवल उन्हीं उपयोगकर्ता प्राथमिकताओं, मौसम डेटा, शास्त्रीय संदर्भ और सुरक्षा नियमों का विवरण जो वास्तव में लागू हुए।',
+    whyExpandBtn: 'निजीकरण विवरण देखें',
+    whyCollapseBtn: 'निजीकरण विवरण छिपाएँ',
+    contextDietaryLabel: 'प्रयुक्त आहार प्राथमिकताएँ',
+    contextAllergiesLabel: 'जाँची गई घोषित एलर्जी',
+    contextAgeBandLabel: 'प्रयुक्त आयु वर्ग',
+    contextPrakritiLabel: 'प्रयुक्त स्व-घोषित प्रकृति',
+    contextLocationLabel: 'चयनित स्थान',
+    contextWeatherLabel: 'स्थानीय मौसम अवलोकन',
+    contextRituLabel: 'पारंपरिक आयुर्वेदिक ऋतु',
+    contextUnusedValue: 'प्रयुक्त नहीं या प्रदान नहीं किया गया',
+    factorTraditionalTextual: 'पारंपरिक शास्त्रीय संदर्भ',
+    factorUserPreference: 'उपयोगकर्ता प्राथमिकताएँ',
+    factorMeteorological: 'मौसम संबंधी जानकारी',
+    factorDeterministicSafety: 'निश्चित सुरक्षा प्रतिबंध',
+    suggestionAppliedFactorsLabel: 'लागू कारक',
+    suggestionSourceIdsLabel: 'समर्थक स्रोत ID',
+    suggestionNoSpecificSourceId: 'सामान्य साक्षरता नियम (कोई श्लोक ID नहीं)',
+    sourcesRegisterTitle: 'इस रिपोर्ट में संदर्भित साक्ष्य रिकॉर्ड',
+    sourcesRegisterEmpty: 'इस रिपोर्ट की किसी सामग्री के साथ कोष स्रोत रिकॉर्ड नहीं जुड़ा है।',
+    classicalNotClinicalNote:
+      'शास्त्रीय ग्रंथ संदर्भ केवल पारंपरिक द्रव्यगुण शब्दावली बताते हैं। ये चिकित्सीय प्रभाव सिद्ध नहीं करते और एलर्जी चेतावनियों का स्थान नहीं लेते।',
   },
   profile: {
     title: 'व्यक्तिगत आहार प्रोफ़ाइल',

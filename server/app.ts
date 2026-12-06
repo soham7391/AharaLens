@@ -21,7 +21,10 @@ import {
   extractIngredientsFromScan,
   isExternalOcrConfigured,
 } from './services/ocrService.ts';
-import { buildPersonalizedSuggestions } from './services/personalizationService.ts';
+import {
+  buildPersonalizationTransparency,
+  buildPersonalizedSuggestions,
+} from './services/personalizationService.ts';
 import {
   buildLimitationsAndUncertainty,
   evaluateSafetyAlerts,
@@ -37,6 +40,7 @@ import {
   createNeutralGuestProfile,
   purgeLegacySharedStore,
 } from './storage/store.ts';
+import { deriveAnalysisSummaryOverview } from '../src/utils/evidencePassport.ts';
 import type {
   AgeBand,
   Language,
@@ -126,9 +130,21 @@ async function runAnalysisPipeline(params: {
   confirmedList: string[];
   language: Language;
   sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  ocrWarnings?: string[];
+  ocrWarningsHi?: string[];
+  ocrMode?: 'live' | 'demo';
   profile: UserProfile;
 }): Promise<ScanAnalysisReport> {
-  const { productName, confirmedList, language, sourceType, profile } = params;
+  const {
+    productName,
+    confirmedList,
+    language,
+    sourceType,
+    ocrWarnings,
+    ocrWarningsHi,
+    ocrMode,
+    profile,
+  } = params;
   const ayurStatus = getAyurParamConfigStatus();
   const corpusStatus = getCorpusVerificationStatus();
   const semanticStatus = semanticVerifier.getStatus().status;
@@ -151,6 +167,25 @@ async function runAnalysisPipeline(params: {
     ingredientInsights,
     seasonalContext,
     profile
+  );
+
+  const analysisSummaryOverview = deriveAnalysisSummaryOverview({
+    confirmedIngredients: confirmedList,
+    ingredientInsights,
+    alerts,
+    seasonalContext,
+    sourceType,
+    ocrMode,
+    ocrWarnings,
+    ocrWarningsHi,
+  });
+
+  const personalizationTransparency = buildPersonalizationTransparency(
+    ingredientInsights,
+    seasonalContext,
+    profile,
+    wellnessSuggestions,
+    alerts
   );
 
   const runtimeMode: 'live' | 'demo' = ingredientInsights.some(
@@ -183,6 +218,8 @@ async function runAnalysisPipeline(params: {
     ingredientInsights,
     seasonalContext,
     wellnessSuggestions,
+    analysisSummaryOverview,
+    personalizationTransparency,
     limitationsAndUncertainty: limitations.en,
     limitationsAndUncertaintyHi: limitations.hi,
   };
@@ -335,6 +372,10 @@ export function createApiApp(): express.Express {
           ? body.sourceType
           : 'manual_entry';
 
+      const ocrWarnings = sanitizeStringList(body.ocrWarnings, 10, 260);
+      const ocrWarningsHi = sanitizeStringList(body.ocrWarningsHi, 10, 260);
+      const ocrMode = body.ocrMode === 'live' ? 'live' : body.ocrMode === 'demo' ? 'demo' : undefined;
+
       const report = await runAnalysisPipeline({
         productName:
           typeof body.productName === 'string' && body.productName.trim()
@@ -343,6 +384,9 @@ export function createApiApp(): express.Express {
         confirmedList,
         language,
         sourceType,
+        ocrWarnings,
+        ocrWarningsHi,
+        ocrMode,
         profile: safeProfile,
       });
 
