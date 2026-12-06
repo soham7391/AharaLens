@@ -4,6 +4,7 @@ import {
   CheckSquare,
   FileSearch,
   Loader2,
+  LogIn,
   Plus,
   Square,
   Trash2,
@@ -17,12 +18,17 @@ import type {
   Language,
   SampleProductPreset,
   ScanAnalysisReport,
+  UserProfile,
 } from '../../types/ayurveda';
 
 interface ScanViewProps {
   language: Language;
   samples: SampleProductPreset[];
   strings: AppStrings;
+  isGuest: boolean;
+  profile: UserProfile | null;
+  onSignInRequest: () => void;
+  onGuestDemoReport: (report: ScanAnalysisReport) => void;
   onAnalysisComplete: (report: ScanAnalysisReport) => void;
 }
 
@@ -32,6 +38,10 @@ export function ScanView({
   language,
   samples,
   strings,
+  isGuest,
+  profile,
+  onSignInRequest,
+  onGuestDemoReport,
   onAnalysisComplete,
 }: ScanViewProps) {
   const isHi = language === 'hi';
@@ -53,6 +63,7 @@ export function ScanView({
   const [userConfirmed, setUserConfirmed] = useState(false);
 
   const [analyzing, setAnalyzing] = useState(false);
+  const [demoLoadingId, setDemoLoadingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Webcam capture modal state
@@ -238,7 +249,28 @@ export function ScanView({
     setNewIngredientInput('');
   };
 
+  const handleSampleClick = async (sampleId: string) => {
+    if (isGuest) {
+      setErrorMsg(null);
+      setDemoLoadingId(sampleId);
+      try {
+        const report = await api.getGuestSampleDemo(sampleId, language);
+        onGuestDemoReport(report);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to load sample demonstration.');
+      } finally {
+        setDemoLoadingId(null);
+      }
+      return;
+    }
+    await runOcrSequence({ sampleId });
+  };
+
   const handleAnalyzeConfirmed = async () => {
+    if (isGuest) {
+      onSignInRequest();
+      return;
+    }
     const cleaned = ingredients.map((i) => i.rawText.trim()).filter(Boolean);
     if (cleaned.length === 0 || !userConfirmed) return;
 
@@ -251,6 +283,16 @@ export function ScanView({
         userConfirmed: true,
         language,
         sourceType,
+        profileContext: profile
+          ? {
+              declaredAllergies: profile.declaredAllergies,
+              customAllergies: profile.customAllergies,
+              dietaryPreferences: profile.dietaryPreferences,
+              ageBand: profile.ageBand,
+              cityRegion: profile.cityRegion,
+              previouslyAssessedPrakriti: profile.previouslyAssessedPrakriti,
+            }
+          : undefined,
       });
       onAnalysisComplete(report);
     } catch (err) {
@@ -284,13 +326,17 @@ export function ScanView({
             <button
               key={sample.id}
               type="button"
-              disabled={ocrLoading || analyzing}
-              onClick={() => runOcrSequence({ sampleId: sample.id })}
+              disabled={ocrLoading || analyzing || demoLoadingId !== null}
+              onClick={() => void handleSampleClick(sample.id)}
               className="text-left p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FAF3F7] via-white to-[#FCEBF4]/80 hover:from-[#FCEBF4] hover:to-white hover:border-[#A21464]/50 hover:shadow-md hover:shadow-[#830E50]/10 transition-all duration-200 hover:scale-[1.02] active:scale-[0.99] flex flex-col justify-between gap-2 cursor-pointer disabled:opacity-60 disabled:hover:scale-100"
             >
               <div className="space-y-1">
                 <p className="text-xs font-medium text-[#830E50]">
-                  {isHi ? sample.categoryHi : sample.category} · Sample Preset
+                  {demoLoadingId === sample.id
+                    ? isHi
+                      ? 'सैंपल लोड हो रहा है...'
+                      : 'Loading sample...'
+                    : `${isHi ? sample.categoryHi : sample.category} · Sample Preset`}
                 </p>
                 <p className="text-sm font-semibold text-[#1F1219]">
                   {isHi ? sample.productNameHi : sample.productName}
@@ -302,8 +348,38 @@ export function ScanView({
             </button>
           ))}
         </div>
+        {isGuest && errorMsg && (
+          <p role="alert" className="text-xs font-medium text-[#881337]">
+            {errorMsg}
+          </p>
+        )}
       </section>
 
+      {isGuest ? (
+        <section className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-6 md:p-8 space-y-4">
+          <div className="space-y-2 max-w-2xl">
+            <h2 className="font-display text-xl font-semibold text-[#1F1219]">
+              {isHi
+                ? 'कस्टम उत्पाद स्कैन करने के लिए Google से साइन इन करें'
+                : 'Sign in with Google to scan your own packaged food'}
+            </h2>
+            <p className="text-sm text-[#4A3542] leading-relaxed">
+              {isHi
+                ? 'अतिथि ऊपर दिए सैंपल डेमो देख सकते हैं। कस्टम लेबल अपलोड करने, OCR सामग्री संपादित करने, व्यक्तिगत एलर्जी अलर्ट लागू करने और अपनी निजी स्कैन रिपोर्ट सहेजने के लिए साइन इन करें।'
+                : 'Guests can run the sample pantry demonstrations above. Sign in with Google to upload custom package labels, edit extracted ingredients, apply personal allergy alerts, and save your scan history privately.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onSignInRequest}
+            className="min-h-[46px] px-5 py-2.5 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>{strings.landing.signInCta}</span>
+          </button>
+        </section>
+      ) : (
+      <>
       {/* Main Split: Upload / Capture & OCR Editor */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Image Capture + Raw Text */}
@@ -661,6 +737,8 @@ export function ScanView({
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

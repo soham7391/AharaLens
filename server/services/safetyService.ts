@@ -10,6 +10,37 @@ import { CONFIGURABLE_ALLERGEN_RULES } from './ingredientIdentificationService.t
 const ALLERGEN_LABELS: Record<string, { en: string; hi: string }> = Object.fromEntries(
   CONFIGURABLE_ALLERGEN_RULES.map((r) => [r.allergenId, { en: r.labelEn, hi: r.labelHi }])
 );
+const STANDARD_ALLERGY_IDS = new Set(Object.keys(ALLERGEN_LABELS));
+
+function getNormalizedAllergies(profile: UserProfile): {
+  standardAllergies: string[];
+  customAllergies: string[];
+} {
+  const standardAllergies: string[] = [];
+  const customSet = new Set<string>();
+
+  for (const entry of profile.declaredAllergies ?? []) {
+    const cleaned = entry.trim().toLowerCase();
+    if (!cleaned) continue;
+    if (STANDARD_ALLERGY_IDS.has(cleaned)) {
+      standardAllergies.push(cleaned);
+    } else if (cleaned.length > 1) {
+      customSet.add(cleaned);
+    }
+  }
+
+  for (const entry of profile.customAllergies ?? []) {
+    const cleaned = entry.trim().toLowerCase();
+    if (cleaned.length > 1) {
+      customSet.add(cleaned);
+    }
+  }
+
+  return {
+    standardAllergies,
+    customAllergies: Array.from(customSet),
+  };
+}
 
 const ALLERGEN_SUGGESTION_BLOCK_PATTERNS: Record<string, RegExp[]> = {
   sesame: [/\bsesame\b/i, /\btila\b/i, /\btil\b/i, /\btahini\b/i, /तिल/],
@@ -54,10 +85,7 @@ export function doesTextConflictWithProfile(
   explicitTags: string[] = []
 ): boolean {
   const lower = text.toLowerCase();
-  const declaredAllergies = (profile.declaredAllergies ?? []).map((a) => a.toLowerCase());
-  const customAllergies = (profile.customAllergies ?? [])
-    .map((a) => a.trim().toLowerCase())
-    .filter((a) => a.length > 1);
+  const { standardAllergies: declaredAllergies, customAllergies } = getNormalizedAllergies(profile);
   const dietaryPrefs = (profile.dietaryPreferences ?? []).map((p) => p.toLowerCase());
 
   for (const allergen of declaredAllergies) {
@@ -129,12 +157,8 @@ export function evaluateSafetyAlerts(
   profile: UserProfile
 ): AllergyDietaryAlert[] {
   const alerts: AllergyDietaryAlert[] = [];
-  const declaredAllergies = new Set(
-    (profile.declaredAllergies ?? []).map((a) => a.toLowerCase())
-  );
-  const customAllergies = (profile.customAllergies ?? [])
-    .map((a) => a.trim().toLowerCase())
-    .filter((a) => a.length > 1);
+  const { standardAllergies, customAllergies } = getNormalizedAllergies(profile);
+  const declaredAllergies = new Set(standardAllergies);
   const dietaryPrefs = new Set(
     (profile.dietaryPreferences ?? []).map((p) => p.toLowerCase())
   );

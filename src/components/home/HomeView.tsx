@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen, Camera, CloudSun, Trash2 } from 'lucide-react';
-import type { AppStrings } from '../../i18n/translations';
+import { formatPersonalizedGreeting, type AppStrings } from '../../i18n/translations';
 import type {
   Language,
   NavSection,
@@ -9,6 +9,8 @@ import type {
 
 interface HomeViewProps {
   language: Language;
+  displayName?: string;
+  preferredLanguage?: Language;
   onLanguageChange: (lang: Language) => void;
   onNavigate: (section: NavSection) => void;
   onOpenScanReport: (scanId: string) => void;
@@ -20,6 +22,8 @@ interface HomeViewProps {
 
 export function HomeView({
   language,
+  displayName,
+  preferredLanguage,
   onLanguageChange,
   onNavigate,
   onOpenScanReport,
@@ -29,6 +33,7 @@ export function HomeView({
   strings,
 }: HomeViewProps) {
   const isHi = language === 'hi';
+  const greetingText = formatPersonalizedGreeting(displayName, preferredLanguage ?? language);
 
   const formatScanDate = (iso: string) => {
     try {
@@ -82,6 +87,11 @@ export function HomeView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-6 md:p-8 flex flex-col justify-between gap-6 shadow-sm shadow-[#830E50]/5 transition-all duration-200 hover:shadow-md hover:shadow-[#830E50]/10">
           <div className="space-y-3">
+            {greetingText && (
+              <p className="font-display text-lg md:text-2xl font-semibold text-[#6D0B42] tracking-tight">
+                {greetingText}
+              </p>
+            )}
             <p className="text-xs font-semibold tracking-wide text-[#830E50]">
               {strings.home.kicker}
             </p>

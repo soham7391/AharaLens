@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Check, Info, Plus, Save, X } from 'lucide-react';
+import { Check, Info, Loader2, LogOut, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
+import {
+  AGE_BAND_OPTIONS,
+  ALLERGY_OPTIONS,
+  CITY_QUICK_PICKS,
+  DIETARY_OPTIONS,
+  PRAKRITI_OPTIONS,
+} from '../../data/profileOptions';
 import type { AppStrings } from '../../i18n/translations';
 import type {
   AgeBand,
@@ -12,68 +19,25 @@ interface ProfileViewProps {
   profile: UserProfile;
   language: Language;
   strings: AppStrings;
-  onSaveProfile: (next: Partial<UserProfile>) => Promise<void>;
+  onSaveProfile: (
+    next: Partial<UserProfile> & { displayName: string; preferredLanguage: Language }
+  ) => Promise<void>;
+  onSignOut: () => Promise<void>;
+  onDeleteAccountData: () => Promise<void>;
 }
-
-const ALLERGY_OPTIONS = [
-  { id: 'dairy', en: 'Dairy / Milk', hi: 'डेयरी / दूध' },
-  { id: 'gluten', en: 'Gluten / Wheat / Barley', hi: 'ग्लूटेन / गेहूँ / जौ' },
-  { id: 'peanuts', en: 'Peanuts', hi: 'मूंगफली' },
-  { id: 'tree_nuts', en: 'Tree Nuts', hi: 'ट्री नट्स (बादाम आदि)' },
-  { id: 'soy', en: 'Soy', hi: 'सोया' },
-  { id: 'egg', en: 'Egg', hi: 'अंडा' },
-  { id: 'fish', en: 'Fish', hi: 'मछली' },
-  { id: 'shellfish', en: 'Shellfish', hi: 'शेलफिश' },
-  { id: 'sesame', en: 'Sesame', hi: 'तिल' },
-  { id: 'mustard', en: 'Mustard', hi: 'सरसों / राई' },
-  { id: 'sulfites', en: 'Sulfites', hi: 'सल्फाइट्स' },
-];
-
-const DIETARY_OPTIONS = [
-  { id: 'vegetarian', en: 'Vegetarian', hi: 'शाकाहारी' },
-  { id: 'vegan', en: 'Vegan', hi: 'वीगन (पूर्ण पादप-आधारित)' },
-  { id: 'jain', en: 'Jain Dietary Practice', hi: 'जैन आहार' },
-  { id: 'no_added_sugar', en: 'Avoid Added Sugar', hi: 'अतिरिक्त चीनी से बचें' },
-  { id: 'low_sodium', en: 'Mindful of Sodium / Salt', hi: 'कम नमक / सोडियम' },
-  { id: 'caffeine_free', en: 'Caffeine-Free', hi: 'कैफीन-मुक्त' },
-];
-
-const AGE_BAND_OPTIONS: Array<{ id: AgeBand; en: string; hi: string }> = [
-  { id: 'prefer_not_to_say', en: 'Prefer not to say', hi: 'बताना नहीं चाहते' },
-  { id: 'under_18', en: 'Under 18 (Minor)', hi: '18 वर्ष से कम' },
-  { id: '18_30', en: '18–30 years', hi: '18–30 वर्ष' },
-  { id: '31_45', en: '31–45 years', hi: '31–45 वर्ष' },
-  { id: '46_60', en: '46–60 years', hi: '46–60 वर्ष' },
-  { id: '60_plus', en: '60+ years', hi: '60+ वर्ष' },
-];
-
-const PRAKRITI_OPTIONS: Array<{ id: PrakritiSelfReported; en: string; hi: string }> = [
-  { id: 'unknown', en: 'Not assessed / Unknown', hi: 'आकलित नहीं / अज्ञात' },
-  { id: 'vata', en: 'Vata', hi: 'वात' },
-  { id: 'pitta', en: 'Pitta', hi: 'पित्त' },
-  { id: 'kapha', en: 'Kapha', hi: 'कफ' },
-  { id: 'vata_pitta', en: 'Vata-Pitta', hi: 'वात-पित्त' },
-  { id: 'pitta_kapha', en: 'Pitta-Kapha', hi: 'पित्त-कफ' },
-  { id: 'vata_kapha', en: 'Vata-Kapha', hi: 'वात-कफ' },
-  { id: 'tridoshic', en: 'Tridoshic', hi: 'त्रिदोषज' },
-];
-
-const CITY_QUICK_PICKS = [
-  'Mumbai, Maharashtra, India',
-  'Delhi, India',
-  'Bengaluru, India',
-  'Pune, India',
-  'Jaipur, India',
-];
 
 export function ProfileView({
   profile,
   language,
   strings,
   onSaveProfile,
+  onSignOut,
+  onDeleteAccountData,
 }: ProfileViewProps) {
   const isHi = language === 'hi';
 
+  const [displayName, setDisplayName] = useState(profile.displayName);
+  const [preferredLanguage, setPreferredLanguage] = useState<Language>(profile.preferredLanguage);
   const [declaredAllergies, setDeclaredAllergies] = useState<string[]>(profile.declaredAllergies);
   const [customAllergies, setCustomAllergies] = useState<string[]>(profile.customAllergies);
   const [customAllergyInput, setCustomAllergyInput] = useState('');
@@ -85,8 +49,14 @@ export function ProfileView({
   );
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    setDisplayName(profile.displayName);
+    setPreferredLanguage(profile.preferredLanguage);
     setDeclaredAllergies(profile.declaredAllergies);
     setCustomAllergies(profile.customAllergies);
     setDietaryPreferences(profile.dietaryPreferences);
@@ -115,10 +85,19 @@ export function ProfileView({
   };
 
   const handleSave = async () => {
-    setSaving(true);
+    setErrorMsg(null);
     setSavedNotice(false);
+    const trimmedName = displayName.trim();
+    if (!trimmedName) {
+      setErrorMsg(strings.profile.displayNameRequired);
+      return;
+    }
+
+    setSaving(true);
     try {
       await onSaveProfile({
+        displayName: trimmedName,
+        preferredLanguage,
         declaredAllergies,
         customAllergies,
         dietaryPreferences,
@@ -127,21 +106,120 @@ export function ProfileView({
         previouslyAssessedPrakriti: prakriti,
       });
       setSavedNotice(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save profile.');
     } finally {
       setSaving(false);
     }
   };
 
+  const handleDeleteConfirmed = async () => {
+    setDeleting(true);
+    setErrorMsg(null);
+    try {
+      await onDeleteAccountData();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to delete stored data.');
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-8 max-w-4xl">
-      <div className="space-y-2">
-        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219]">
-          {strings.profile.title}
-        </h1>
-        <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
-          {strings.profile.subtitle}
-        </p>
+      {/* Header + Account Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219]">
+            {strings.profile.title}
+          </h1>
+          <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
+            {strings.profile.subtitle}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void onSignOut()}
+          className="min-h-[42px] px-4 py-2 bg-white hover:bg-[#FFF1F2] border border-[#EBC7DB] hover:border-[#E8B4BF] text-[#6D0B42] hover:text-[#881337] text-xs font-semibold rounded-xl inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.02] self-start shrink-0 cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>{strings.profile.signOutBtn}</span>
+        </button>
       </div>
+
+      {/* 0. Identity & Language */}
+      <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F2DFEA]">
+          <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1F1219]">
+            <UserCheck className="w-4 h-4 text-[#830E50]" />
+            <span>{strings.profile.basicsTitle}</span>
+          </div>
+          {profile.email && (
+            <span className="text-xs font-mono-tabular text-[#634B59]">
+              {strings.profile.accountEmailLabel}: {profile.email}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="profile-display-name" className="block text-xs font-semibold text-[#1F1219]">
+              {strings.profile.displayNameTitle}
+            </label>
+            <input
+              id="profile-display-name"
+              type="text"
+              maxLength={100}
+              value={displayName}
+              onChange={(e) => {
+                setSavedNotice(false);
+                setErrorMsg(null);
+                setDisplayName(e.target.value);
+              }}
+              placeholder={strings.profile.displayNamePlaceholder}
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-xs font-semibold text-[#1F1219]">
+              {strings.profile.preferredLanguageTitle}
+            </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                aria-pressed={preferredLanguage === 'en'}
+                onClick={() => {
+                  setSavedNotice(false);
+                  setPreferredLanguage('en');
+                }}
+                className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                  preferredLanguage === 'en'
+                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
+                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B]'
+                }`}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                aria-pressed={preferredLanguage === 'hi'}
+                onClick={() => {
+                  setSavedNotice(false);
+                  setPreferredLanguage('hi');
+                }}
+                className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                  preferredLanguage === 'hi'
+                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
+                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B]'
+                }`}
+              >
+                हिन्दी
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* 1. Declared Food Allergies */}
       <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
@@ -348,24 +426,76 @@ export function ProfileView({
       </section>
 
       {/* Save Profile Bar */}
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          disabled={saving}
-          onClick={handleSave}
-          className="min-h-[48px] px-6 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] disabled:opacity-60 text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer"
-        >
-          <Save className="w-4 h-4" />
-          <span>{strings.profile.saveBtn}</span>
-        </button>
-
-        {savedNotice && (
-          <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#830E50]">
-            <Check className="w-4 h-4" />
-            <span>{strings.profile.savedBanner}</span>
-          </span>
+      <div className="space-y-2">
+        {errorMsg && (
+          <p role="alert" className="text-xs md:text-sm font-medium text-[#881337]">
+            {errorMsg}
+          </p>
         )}
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleSave()}
+            className="min-h-[48px] px-6 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] disabled:opacity-60 text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>{strings.profile.saveBtn}</span>
+          </button>
+
+          {savedNotice && (
+            <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#830E50]">
+              <Check className="w-4 h-4" />
+              <span>{strings.profile.savedBanner}</span>
+            </span>
+          )}
+        </div>
       </div>
+
+      {/* 5. Data & Deletion Request */}
+      <section className="bg-[#FFF9FC] rounded-2xl border border-[#E8B4BF] p-5 md:p-6 space-y-3">
+        <h2 className="text-base font-semibold text-[#881337]">{strings.profile.dangerZoneTitle}</h2>
+        <p className="text-xs md:text-sm text-[#4A3542] leading-relaxed">
+          {strings.profile.dangerZoneBody}
+        </p>
+
+        {!confirmDeleteOpen ? (
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteOpen(true)}
+            className="min-h-[42px] px-4 py-2 bg-white hover:bg-[#FFF1F2] border border-[#E8B4BF] text-[#881337] text-xs font-semibold rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>{strings.profile.deleteDataBtn}</span>
+          </button>
+        ) : (
+          <div className="p-4 rounded-xl bg-[#FFF1F2] border border-[#E8B4BF] space-y-3">
+            <p className="text-xs md:text-sm font-medium text-[#881337]">
+              {strings.profile.deleteConfirmPrompt}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleDeleteConfirmed()}
+                className="min-h-[40px] px-4 py-2 bg-[#9F1239] hover:bg-[#881337] disabled:opacity-60 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{deleting ? strings.profile.deletingBtn : strings.profile.deleteConfirmBtn}</span>
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="min-h-[40px] px-4 py-2 bg-white border border-[#EBC7DB] text-[#33202B] text-xs font-medium rounded-xl cursor-pointer"
+              >
+                {strings.profile.deleteCancelBtn}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

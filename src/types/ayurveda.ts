@@ -23,13 +23,29 @@ export type PrakritiSelfReported =
 export type TriStateFlag = 'yes' | 'no' | 'unknown';
 
 export interface UserProfile {
+  uid?: string;
+  displayName: string;
+  email: string;
+  preferredLanguage: Language;
+  onboardingCompleted: boolean;
   declaredAllergies: string[];
   customAllergies: string[];
   dietaryPreferences: string[];
   ageBand: AgeBand;
   cityRegion: string;
   previouslyAssessedPrakriti: PrakritiSelfReported;
+  consentVersion: string;
+  createdAt?: string;
   updatedAt: string;
+}
+
+export interface ProfileContextPayload {
+  declaredAllergies: string[];
+  customAllergies: string[];
+  dietaryPreferences: string[];
+  ageBand: AgeBand;
+  cityRegion: string;
+  previouslyAssessedPrakriti: PrakritiSelfReported;
 }
 
 export type CorpusVerificationStatus = 'demo-unverified' | 'verified-corpus';
@@ -239,6 +255,7 @@ export interface ScanAnalysisRequest {
   userConfirmed: boolean;
   language: Language;
   sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  profileContext?: Partial<ProfileContextPayload>;
 }
 
 export interface ScanAnalysisReport {

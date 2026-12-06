@@ -39,6 +39,56 @@ export interface AppStrings {
     ingredientsUnit: string;
     matchedUnit: string;
     alertsUnit: string;
+    greetingPrefix: string;
+  };
+  landing: {
+    publicBadge: string;
+    kicker: string;
+    headline: string;
+    subheadline: string;
+    signInCta: string;
+    getStartedCta: string;
+    exploreLearnGuestCta: string;
+    trySamplesGuestCta: string;
+    guestNotice: string;
+    seasonalCardTitle: string;
+    seasonalFallbackDesc: string;
+    workflowTitle: string;
+    workflowScanTitle: string;
+    workflowScanBody: string;
+    workflowUnderstandTitle: string;
+    workflowUnderstandBody: string;
+    workflowContextualizeTitle: string;
+    workflowContextualizeBody: string;
+    pillarAyurvedaTitle: string;
+    pillarAyurvedaBody: string;
+    pillarAllergyTitle: string;
+    pillarAllergyBody: string;
+    pillarSeasonalTitle: string;
+    pillarSeasonalBody: string;
+    guestSamplesTitle: string;
+    guestSamplesSubtitle: string;
+  };
+  onboarding: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    signedInEmailLabel: string;
+    whyTitle: string;
+    whyBody: string;
+    basicsTitle: string;
+    displayNameLabel: string;
+    displayNamePlaceholder: string;
+    displayNameHint: string;
+    preferredLanguageLabel: string;
+    optionalTitle: string;
+    optionalSubtitle: string;
+    consentLabel: string;
+    completeBtn: string;
+    skipOptionalBtn: string;
+    displayNameRequiredError: string;
+    consentRequiredError: string;
+    saveError: string;
   };
   scan: {
     title: string;
@@ -99,6 +149,13 @@ export interface AppStrings {
   profile: {
     title: string;
     subtitle: string;
+    accountEmailLabel: string;
+    signOutBtn: string;
+    basicsTitle: string;
+    displayNameTitle: string;
+    displayNamePlaceholder: string;
+    displayNameRequired: string;
+    preferredLanguageTitle: string;
     allergiesTitle: string;
     allergiesHint: string;
     customAllergyPlaceholder: string;
@@ -111,6 +168,13 @@ export interface AppStrings {
     prakritiNote: string;
     saveBtn: string;
     savedBanner: string;
+    dangerZoneTitle: string;
+    dangerZoneBody: string;
+    deleteDataBtn: string;
+    deleteConfirmPrompt: string;
+    deleteConfirmBtn: string;
+    deleteCancelBtn: string;
+    deletingBtn: string;
   };
   learn: {
     title: string;
@@ -211,6 +275,70 @@ const EN_STRINGS: AppStrings = {
     ingredientsUnit: 'ingredients',
     matchedUnit: 'classical matches',
     alertsUnit: 'alerts',
+    greetingPrefix: 'Namaste',
+  },
+  landing: {
+    publicBadge: 'Public Preview · Guest Explore Available',
+    kicker: 'AharaLens · Ayurvedic Food Ingredient Intelligence',
+    headline: 'Understand your packaged food with classical clarity',
+    subheadline:
+      'Scan front and back labels, verify extracted ingredients, and explore evidence-grounded Ayurvedic Dravyaguna attributes alongside personal allergy and local seasonal context.',
+    signInCta: 'Sign In with Google',
+    getStartedCta: 'Get Started',
+    exploreLearnGuestCta: 'Explore Learn as Guest',
+    trySamplesGuestCta: 'Try Sample Demonstrations',
+    guestNotice:
+      'Guests can explore the Learn section and sample pantry demonstrations without an account. Sign in with Google to save your private profile, allergy preferences, and scan history.',
+    seasonalCardTitle: 'Seasonal Ritu & Weather Context',
+    seasonalFallbackDesc:
+      'Discover how local climate and the traditional six-season Ayurvedic Ritu calendar inform everyday food choices.',
+    workflowTitle: 'Scan, Understand and Contextualize',
+    workflowScanTitle: '01. Scan',
+    workflowScanBody:
+      'Capture or upload packaged food labels, review OCR-extracted text, and confirm every ingredient before analysis.',
+    workflowUnderstandTitle: '02. Understand',
+    workflowUnderstandBody:
+      'Inspect Rasa, Guna, Virya, and Vipaka strictly when classical source records exist, with explicit uncertainty where data is absent.',
+    workflowContextualizeTitle: '03. Contextualize',
+    workflowContextualizeBody:
+      'Apply declared allergies, dietary preferences, pediatric safeguards, and local weather plus Ritu context.',
+    pillarAyurvedaTitle: 'Evidence-grounded Ayurvedic insight',
+    pillarAyurvedaBody:
+      'Classical ingredient summaries remain visibly labelled with source references and never fabricate attributes for modern additives.',
+    pillarAllergyTitle: 'Allergy-aware personalization',
+    pillarAllergyBody:
+      'Cross-contact statements and declared allergens stay deterministic so seasonal tips never override your food safety restrictions.',
+    pillarSeasonalTitle: 'Seasonal wellness context',
+    pillarSeasonalBody:
+      'Live local weather via Open-Meteo and WeatherAPI fallback combines with traditional Ritu guidance for your city.',
+    guestSamplesTitle: 'Explore sample demonstrations as a guest',
+    guestSamplesSubtitle:
+      'Preview real ingredient analysis and allergy checks on sample labels without creating an account.',
+  },
+  onboarding: {
+    badge: 'First-Time Account Setup',
+    title: 'Welcome to AharaLens',
+    subtitle:
+      'Complete this quick one-time setup so AharaLens can personalize your greeting, allergy warnings, and local seasonal Ritu context.',
+    signedInEmailLabel: 'Signed in as',
+    whyTitle: 'Why we ask for these details & privacy boundaries',
+    whyBody:
+      'Your display name, preferred language, city, and optional dietary or allergy preferences are stored privately under your own account to highlight sensitivities and local seasonal context. AharaLens does not collect medical histories, medications, or clinical records, and never diagnoses Prakriti automatically.',
+    basicsTitle: 'Account basics',
+    displayNameLabel: 'Display name (required)',
+    displayNamePlaceholder: 'Enter your preferred name (e.g., Soham)',
+    displayNameHint: 'Used for your personalized Namaste greeting on Home.',
+    preferredLanguageLabel: 'Preferred language',
+    optionalTitle: 'Optional personalization (skippable)',
+    optionalSubtitle:
+      'You can skip any optional food preference below and update everything later in Profile.',
+    consentLabel:
+      'I understand AharaLens provides educational Ayurvedic food literacy only (not medical advice) and consent to saving my profile settings in my private account.',
+    completeBtn: 'Save Profile & Continue',
+    skipOptionalBtn: 'Skip Optional Questions & Continue',
+    displayNameRequiredError: 'Please enter a display name before continuing.',
+    consentRequiredError: 'Please check the consent box before saving your profile.',
+    saveError: 'Unable to save your onboarding profile right now. Please try again.',
   },
   scan: {
     title: 'Scan Food Product',
@@ -278,6 +406,13 @@ const EN_STRINGS: AppStrings = {
     title: 'Personal Wellness Profile',
     subtitle:
       'Optional preferences used solely to tailor allergy warnings, dietary flags, and local seasonal context. Never stored as medical records.',
+    accountEmailLabel: 'Google Account',
+    signOutBtn: 'Sign Out',
+    basicsTitle: 'Identity & language preference',
+    displayNameTitle: 'Display name',
+    displayNamePlaceholder: 'Enter your display name',
+    displayNameRequired: 'Display name cannot be empty.',
+    preferredLanguageTitle: 'Preferred language',
     allergiesTitle: 'Declared food allergies',
     allergiesHint: 'Select any sensitivities to highlight during ingredient reviews.',
     customAllergyPlaceholder: 'Add another ingredient to avoid (e.g., Fenugreek)',
@@ -291,6 +426,15 @@ const EN_STRINGS: AppStrings = {
       'Only enter if previously assessed by a qualified practitioner. This platform does not diagnose Prakriti or calculate Dosha levels.',
     saveBtn: 'Save Profile',
     savedBanner: 'Profile saved',
+    dangerZoneTitle: 'Data & account storage control',
+    dangerZoneBody:
+      'You can permanently delete your stored profile document and all saved scan summaries from Cloud Firestore at any time.',
+    deleteDataBtn: 'Delete Stored Profile & Scan History',
+    deleteConfirmPrompt:
+      'This will permanently erase your saved profile and all scan history from Cloud Firestore and sign you out. Continue?',
+    deleteConfirmBtn: 'Yes, Delete My Data',
+    deleteCancelBtn: 'Cancel',
+    deletingBtn: 'Deleting stored data...',
   },
   learn: {
     title: 'Ayurvedic Food Literacy',
@@ -440,6 +584,70 @@ const HI_STRINGS: AppStrings = {
     ingredientsUnit: 'सामग्री',
     matchedUnit: 'शास्त्रीय मिलान',
     alertsUnit: 'चेतावनी',
+    greetingPrefix: 'नमस्ते',
+  },
+  landing: {
+    publicBadge: 'सार्वजनिक पूर्वावलोकन · अतिथि मोड उपलब्ध',
+    kicker: 'AharaLens · आयुर्वेदिक आहार सामग्री बोध',
+    headline: 'शास्त्रीय स्पष्टता के साथ अपने पैकेटबंद भोजन को समझें',
+    subheadline:
+      'पैकेट के आगे और पीछे के लेबल स्कैन करें, सामग्री की पुष्टि करें, और एलर्जी व स्थानीय मौसम संदर्भ के साथ प्रमाण-आधारित आयुर्वेदिक जानकारी पढ़ें।',
+    signInCta: 'Google से साइन इन करें',
+    getStartedCta: 'शुरू करें',
+    exploreLearnGuestCta: 'अतिथि के रूप में जानें देखें',
+    trySamplesGuestCta: 'सैंपल डेमो आज़माएँ',
+    guestNotice:
+      'अतिथि बिना खाते के जानें अनुभाग और सैंपल डेमो देख सकते हैं। अपनी निजी प्रोफ़ाइल, एलर्जी प्राथमिकताएँ और स्कैन इतिहास सहेजने के लिए Google से साइन इन करें।',
+    seasonalCardTitle: 'मौसमी ऋतु व मौसम संदर्भ',
+    seasonalFallbackDesc:
+      'जानें कि स्थानीय मौसम और पारंपरिक षड्ऋतु कैलेंडर दैनिक आहार चयन को कैसे संदर्भ देते हैं।',
+    workflowTitle: 'स्कैन करें, समझें और संदर्भ जोड़ें',
+    workflowScanTitle: '01. स्कैन',
+    workflowScanBody:
+      'पैकेटबंद खाद्य लेबल अपलोड करें, OCR से पढ़े गए पाठ की समीक्षा करें और विश्लेषण से पहले पुष्टि करें।',
+    workflowUnderstandTitle: '02. समझें',
+    workflowUnderstandBody:
+      'रस, गुण, वीर्य और विपाक केवल शास्त्रीय संदर्भ उपलब्ध होने पर देखें, अन्यथा स्पष्ट अनिश्चितता पढ़ें।',
+    workflowContextualizeTitle: '03. संदर्भ जोड़ें',
+    workflowContextualizeBody:
+      'अपनी घोषित एलर्जी, आहार प्राथमिकताएँ, बाल सुरक्षा नीति और स्थानीय मौसम व ऋतु संदर्भ लागू करें।',
+    pillarAyurvedaTitle: 'प्रमाण-आधारित आयुर्वेदिक जानकारी',
+    pillarAyurvedaBody:
+      'शास्त्रीय सामग्री सारांश स्रोत संदर्भों के साथ चिह्नित रहते हैं और आधुनिक योजकों के लिए कोई अनुमानित गुण नहीं बनाए जाते।',
+    pillarAllergyTitle: 'एलर्जी-सचेत निजीकरण',
+    pillarAllergyBody:
+      'क्रॉस-कॉन्टैक्ट चेतावनी और घोषित एलर्जी हमेशा प्राथमिकता पर रहती हैं ताकि मौसमी सुझाव सुरक्षा नियमों को कभी पार न करें।',
+    pillarSeasonalTitle: 'मौसमी स्वास्थ्य संदर्भ',
+    pillarSeasonalBody:
+      'Open-Meteo और WeatherAPI बैकअप से प्राप्त स्थानीय मौसम आपके शहर के पारंपरिक ऋतु कैलेंडर से जुड़ता है।',
+    guestSamplesTitle: 'अतिथि के रूप में सैंपल डेमो देखें',
+    guestSamplesSubtitle:
+      'खाता बनाए बिना सैंपल लेबल पर सामग्री विश्लेषण और एलर्जी जांच का अनुभव करें।',
+  },
+  onboarding: {
+    badge: 'प्रारंभिक खाता सेटअप',
+    title: 'AharaLens में आपका स्वागत है',
+    subtitle:
+      'यह एक बार की संक्षिप्त सेटअप प्रक्रिया पूरी करें ताकि AharaLens आपका अभिवादन, एलर्जी चेतावनी और स्थानीय ऋतु संदर्भ तैयार कर सके।',
+    signedInEmailLabel: 'साइन-इन खाता',
+    whyTitle: 'हम यह जानकारी क्यों मांगते हैं और गोपनीयता सीमाएँ',
+    whyBody:
+      'आपका नाम, पसंदीदा भाषा, शहर और वैकल्पिक आहार या एलर्जी जानकारी केवल एलर्जी चेतावनी और स्थानीय मौसमी संदर्भ दिखाने के लिए आपके निजी खाते में सहेजी जाती है। AharaLens चिकित्सा इतिहास या दवाएँ नहीं मांगता और प्रकृति का स्वतः निदान नहीं करता।',
+    basicsTitle: 'बुनियादी जानकारी',
+    displayNameLabel: 'प्रदर्शित नाम (अनिवार्य)',
+    displayNamePlaceholder: 'अपना नाम लिखें (जैसे: Soham)',
+    displayNameHint: 'होम पृष्ठ पर आपके व्यक्तिगत नमस्ते अभिवादन के लिए उपयोग होता है।',
+    preferredLanguageLabel: 'पसंदीदा भाषा',
+    optionalTitle: 'वैकल्पिक प्राथमिकताएँ (छोड़ सकते हैं)',
+    optionalSubtitle:
+      'आप नीचे कोई भी वैकल्पिक विकल्प छोड़ सकते हैं और बाद में प्रोफ़ाइल में कभी भी बदल सकते हैं।',
+    consentLabel:
+      'मैं समझता/समझती हूँ कि AharaLens केवल शैक्षिक आयुर्वेदिक आहार जानकारी देता है (चिकित्सीय सलाह नहीं) और अपनी प्रोफ़ाइल सेटिंग्स मेरे निजी खाते में सहेजने की सहमति देता/देती हूँ।',
+    completeBtn: 'प्रोफ़ाइल सहेजें और आगे बढ़ें',
+    skipOptionalBtn: 'वैकल्पिक प्रश्न छोड़ें व आगे बढ़ें',
+    displayNameRequiredError: 'आगे बढ़ने से पहले कृपया अपना नाम दर्ज करें।',
+    consentRequiredError: 'प्रोफ़ाइल सहेजने से पहले कृपया सहमति बॉक्स चुनें।',
+    saveError: 'अभी आपकी प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।',
   },
   scan: {
     title: 'खाद्य उत्पाद स्कैन करें',
@@ -507,6 +715,13 @@ const HI_STRINGS: AppStrings = {
     title: 'व्यक्तिगत आहार प्रोफ़ाइल',
     subtitle:
       'केवल एलर्जी चेतावनी, आहार प्राथमिकता और स्थानीय ऋतु संदर्भ दिखाने के लिए वैकल्पिक जानकारी। यह चिकित्सीय रिकॉर्ड नहीं है।',
+    accountEmailLabel: 'Google खाता',
+    signOutBtn: 'साइन आउट',
+    basicsTitle: 'पहचान और भाषा प्राथमिकता',
+    displayNameTitle: 'प्रदर्शित नाम',
+    displayNamePlaceholder: 'अपना नाम लिखें',
+    displayNameRequired: 'प्रदर्शित नाम खाली नहीं हो सकता।',
+    preferredLanguageTitle: 'पसंदीदा भाषा',
     allergiesTitle: 'घोषित खाद्य एलर्जी',
     allergiesHint: 'स्कैन रिपोर्ट में चिह्नित करने के लिए संवेदनशीलता चुनें।',
     customAllergyPlaceholder: 'अन्य सामग्री जोड़ें (जैसे: मेथी)',
@@ -520,6 +735,15 @@ const HI_STRINGS: AppStrings = {
       'केवल तभी चुनें जब किसी योग्य वैद्य/चिकित्सक द्वारा पूर्व में आकलन किया गया हो। यह प्लेटफ़ॉर्म प्रकृति या दोष का निदान नहीं करता।',
     saveBtn: 'प्रोफ़ाइल सहेजें',
     savedBanner: 'प्रोफ़ाइल सहेजी गई',
+    dangerZoneTitle: 'डेटा और खाता संग्रहण नियंत्रण',
+    dangerZoneBody:
+      'आप किसी भी समय Cloud Firestore में सहेजी गई अपनी प्रोफ़ाइल और सभी स्कैन रिपोर्ट स्थायी रूप से हटा सकते हैं।',
+    deleteDataBtn: 'सहेजी गई प्रोफ़ाइल व स्कैन इतिहास हटाएँ',
+    deleteConfirmPrompt:
+      'इससे आपकी सहेजी गई प्रोफ़ाइल और सभी स्कैन इतिहास Cloud Firestore से स्थायी रूप से हट जाएँगे और आप साइन आउट हो जाएँगे। क्या जारी रखें?',
+    deleteConfirmBtn: 'हाँ, मेरा डेटा हटाएँ',
+    deleteCancelBtn: 'रद्द करें',
+    deletingBtn: 'डेटा हटाया जा रहा है...',
   },
   learn: {
     title: 'आयुर्वेदिक आहार शिक्षा',
@@ -625,4 +849,19 @@ const HI_STRINGS: AppStrings = {
 export function getStrings(lang: Language): AppStrings {
   return lang === 'hi' ? HI_STRINGS : EN_STRINGS;
 }
+
+export function formatPersonalizedGreeting(
+  displayName: string | undefined | null,
+  preferredLanguage: Language
+): string | null {
+  if (!displayName) return null;
+  const trimmed = displayName.trim();
+  if (!trimmed) return null;
+  const firstName = trimmed.split(/\s+/)[0] || trimmed;
+  if (preferredLanguage === 'hi') {
+    return `नमस्ते, ${firstName}!`;
+  }
+  return `Namaste, ${firstName}!`;
+}
+
 

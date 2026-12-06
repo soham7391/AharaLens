@@ -7,6 +7,7 @@ import {
   HelpCircle,
   Info,
   Leaf,
+  LogIn,
 } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import type {
@@ -20,6 +21,8 @@ interface ResultsViewProps {
   report: ScanAnalysisReport | null;
   language: Language;
   strings: AppStrings;
+  isGuest?: boolean;
+  onSignInRequest?: () => void;
   onNavigate: (section: NavSection) => void;
 }
 
@@ -27,6 +30,8 @@ export function ResultsView({
   report,
   language,
   strings,
+  isGuest = false,
+  onSignInRequest,
   onNavigate,
 }: ResultsViewProps) {
   const isHi = language === 'hi';
@@ -84,6 +89,26 @@ export function ResultsView({
 
   return (
     <div className="space-y-8">
+      {isGuest && (
+        <div className="bg-gradient-to-r from-[#FDF2F8] via-white to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs md:text-sm text-[#4A3542] leading-relaxed">
+            {isHi
+              ? 'आप अतिथि सैंपल पूर्वावलोकन देख रहे हैं। यह रिपोर्ट सहेजी नहीं गई है। अपनी एलर्जी प्राथमिकताएँ लागू करने और स्कैन इतिहास सहेजने के लिए Google से साइन इन करें।'
+              : 'You are viewing a guest sample preview with neutral defaults. Sign in with Google to apply your allergy preferences and save scan reports privately.'}
+          </p>
+          {onSignInRequest && (
+            <button
+              type="button"
+              onClick={onSignInRequest}
+              className="min-h-[40px] px-4 py-2 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 shrink-0 self-start sm:self-center cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>{strings.landing.signInCta}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Report Header */}
       <header className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4]/85 rounded-2xl border border-[#EBC7DB] p-6 md:p-7 flex flex-col md:flex-row md:items-start justify-between gap-4 shadow-sm shadow-[#830E50]/5">
         <div className="space-y-2">

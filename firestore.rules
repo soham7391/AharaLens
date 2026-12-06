@@ -1,0 +1,207 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny all paths unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() >= 1 && val[0].size() <= maxItemLen));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'email',
+          'preferredLanguage',
+          'onboardingCompleted',
+          'ageBand',
+          'declaredAllergies',
+          'dietaryPreferences',
+          'cityRegion',
+          'previouslyAssessedPrakriti',
+          'consentVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'email',
+          'preferredLanguage',
+          'onboardingCompleted',
+          'ageBand',
+          'declaredAllergies',
+          'dietaryPreferences',
+          'cityRegion',
+          'previouslyAssessedPrakriti',
+          'consentVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.preferredLanguage in ['en', 'hi']
+        && data.onboardingCompleted is bool
+        && data.ageBand in ['prefer_not_to_say', 'under_18', '18_30', '31_45', '46_60', '60_plus']
+        && isBoundedStringList(data.declaredAllergies, 40, 80)
+        && isBoundedStringList(data.dietaryPreferences, 15, 60)
+        && data.cityRegion is string
+        && data.cityRegion.size() >= 1
+        && data.cityRegion.size() <= 120
+        && data.previouslyAssessedPrakriti in ['unknown', 'vata', 'pitta', 'kapha', 'vata_pitta', 'pitta_kapha', 'vata_kapha', 'tridoshic']
+        && data.consentVersion is string
+        && data.consentVersion.size() >= 1
+        && data.consentVersion.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScanDoc(data) {
+      return data.keys().hasAll([
+          'productName',
+          'confirmedIngredients',
+          'analysisSummary',
+          'evidenceReferences',
+          'evidenceStatuses',
+          'safetyAlerts',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'productName',
+          'confirmedIngredients',
+          'analysisSummary',
+          'evidenceReferences',
+          'evidenceStatuses',
+          'safetyAlerts',
+          'createdAt'
+        ])
+        && data.productName is string
+        && data.productName.size() >= 1
+        && data.productName.size() <= 200
+        && data.confirmedIngredients is list
+        && data.confirmedIngredients.size() >= 1
+        && data.confirmedIngredients.size() <= 100
+        && data.confirmedIngredients[0] is string
+        && data.confirmedIngredients[0].size() >= 1
+        && data.confirmedIngredients[0].size() <= 150
+        && data.analysisSummary is map
+        && data.analysisSummary.keys().hasAll([
+          'id',
+          'productName',
+          'sourceType',
+          'runtimeMode',
+          'corpusStatus',
+          'semanticVerificationStatus',
+          'modelUsed',
+          'pediatricRestricted',
+          'matchedCount',
+          'alertCount'
+        ])
+        && !('imageBase64' in data.analysisSummary)
+        && !('frontImageBase64' in data.analysisSummary)
+        && !('backImageBase64' in data.analysisSummary)
+        && data.analysisSummary.id is string
+        && data.analysisSummary.id.size() <= 100
+        && data.analysisSummary.productName is string
+        && data.analysisSummary.productName.size() <= 200
+        && data.analysisSummary.modelUsed is string
+        && data.analysisSummary.modelUsed.size() <= 100
+        && data.analysisSummary.pediatricRestricted is bool
+        && isBoundedStringList(data.evidenceReferences, 120, 220)
+        && isBoundedStringList(data.evidenceStatuses, 100, 60)
+        && data.safetyAlerts is list
+        && data.safetyAlerts.size() <= 100
+        && (data.safetyAlerts.size() == 0 || data.safetyAlerts[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    // 3. UID-Scoped User Profile Collection
+    match /users/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'preferredLanguage',
+          'onboardingCompleted',
+          'ageBand',
+          'declaredAllergies',
+          'dietaryPreferences',
+          'cityRegion',
+          'previouslyAssessedPrakriti',
+          'consentVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(uid) && isValidId(uid);
+
+      // 4. UID-Scoped Scans Subcollection (Parent Master Gate enforced)
+      match /scans/{scanId} {
+        allow get: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(scanId);
+
+        allow list: if isOwner(uid)
+          && isValidId(uid);
+
+        allow create: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(scanId)
+          && isValidScanDoc(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(uid));
+
+        allow update: if false;
+
+        allow delete: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(scanId);
+      }
+    }
+  }
+}

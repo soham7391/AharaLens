@@ -48,7 +48,15 @@ import {
   OFFICIAL_COMPLAINT_RESOURCES,
   SUPPORTED_EVIDENCE_FORMATS,
 } from '../../src/data/reportIssueGuidance.ts';
-import { getStrings } from '../../src/i18n/translations.ts';
+import { createApiApp, sanitizeProfileContext } from '../app.ts';
+import {
+  FirebaseAuthVerificationError,
+  setTokenVerifierForTesting,
+} from '../services/firebaseAuthService.ts';
+import {
+  formatPersonalizedGreeting,
+  getStrings,
+} from '../../src/i18n/translations.ts';
 import { LEARN_AUDIO_MANIFEST } from '../../src/data/learnAudioManifest.ts';
 import {
   EXPECTED_LEARN_CONCEPT_IDS,
@@ -56,15 +64,25 @@ import {
   LearnAudioController,
   type AudioElementLike,
 } from '../../src/utils/learnAudio.ts';
+import {
+  extractFirstName,
+  mergeAllergiesForFirestore,
+  splitAllergiesForUi,
+} from '../../src/utils/userProfileHelpers.ts';
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
+    displayName: 'Test Member',
+    email: 'member@example.com',
+    preferredLanguage: 'en',
+    onboardingCompleted: true,
     declaredAllergies: [],
     customAllergies: [],
     dietaryPreferences: [],
     ageBand: '31_45',
     cityRegion: 'Mumbai, Maharashtra, India',
     previouslyAssessedPrakriti: 'unknown',
+    consentVersion: '2026-12-v1',
     updatedAt: new Date().toISOString(),
     ...overrides,
   };
@@ -1233,8 +1251,255 @@ async function main() {
     assert.equal(ctrl.getState().missingOrPendingConceptId, 'virya');
   });
 
+  // ---------------------------------------------------------------------------
+  // 9. FIREBASE AUTH ENFORCEMENT, GUEST SANDBOX & SHARED STORE RETIREMENT TESTS
+  // ---------------------------------------------------------------------------
+  await test('9.1 Private API routes reject missing, malformed, and unverified tokens with 401', async () => {
+    const app = createApiApp();
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    setTokenVerifierForTesting(async (token) => {
+      if (token === 'unverified-email-token-12345') {
+        throw new FirebaseAuthVerificationError(
+          'A verified email account is required.',
+          401,
+          'EMAIL_NOT_VERIFIED'
+        );
+      }
+      throw new FirebaseAuthVerificationError('Invalid token.', 401, 'INVALID_TOKEN');
+    });
+
+    try {
+      const protectedCalls: Array<{ method: string; path: string; body?: unknown }> = [
+        {
+          method: 'POST',
+          path: '/api/analyze',
+          body: { productName: 'Test', confirmedIngredients: ['Turmeric'], userConfirmed: true, language: 'en' },
+        },
+        { method: 'POST', path: '/api/ocr/extract', body: { sampleId: 'sample_turmeric_ginger_tea' } },
+        { method: 'GET', path: '/api/profile' },
+        { method: 'PUT', path: '/api/profile', body: { declaredAllergies: ['sesame'] } },
+        { method: 'GET', path: '/api/scans' },
+        { method: 'DELETE', path: '/api/scans/scan_123' },
+      ];
+
+      for (const call of protectedCalls) {
+        const resNoAuth = await fetch(`${baseUrl}${call.path}`, {
+          method: call.method,
+          headers: { 'Content-Type': 'application/json' },
+          body: call.body ? JSON.stringify(call.body) : undefined,
+        });
+        assert.equal(resNoAuth.status, 401, `${call.method} ${call.path} without auth must return 401`);
+
+        const resBadAuth = await fetch(`${baseUrl}${call.path}`, {
+          method: call.method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer invalid-token-value-123456',
+          },
+          body: call.body ? JSON.stringify(call.body) : undefined,
+        });
+        assert.equal(resBadAuth.status, 401, `${call.method} ${call.path} with invalid token must return 401`);
+      }
+
+      const resUnverified = await fetch(`${baseUrl}/api/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer unverified-email-token-12345',
+        },
+        body: JSON.stringify({
+          productName: 'Test',
+          confirmedIngredients: ['Turmeric'],
+          userConfirmed: true,
+          language: 'en',
+        }),
+      });
+      assert.equal(resUnverified.status, 401);
+    } finally {
+      setTokenVerifierForTesting(null);
+      server.close();
+    }
+  });
+
+  await test('9.2 Authenticated /api/analyze applies profileContext safely, ignores spoofed UID, and retires legacy /api/profile', async () => {
+    const app = createApiApp();
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    setTokenVerifierForTesting(async (token) => {
+      if (token === 'valid-uid-user-a-token-123456') {
+        return { uid: 'user_a_uid', email: 'a@example.com', emailVerified: true };
+      }
+      throw new FirebaseAuthVerificationError('Unauthorized', 401, 'INVALID_TOKEN');
+    });
+
+    try {
+      // Legacy shared profile/scan routes remain retired (410) even when authenticated
+      const legacyProfile = await fetch(`${baseUrl}/api/profile`, {
+        headers: { Authorization: 'Bearer valid-uid-user-a-token-123456' },
+      });
+      assert.equal(legacyProfile.status, 410);
+      assert.equal(
+        fs.existsSync(path.resolve(process.cwd(), '.data', 'app-state.json')),
+        false,
+        'Legacy single-user app-state.json must not exist'
+      );
+
+      // Spoofed UID inside profileContext is ignored in favor of verified token UID
+      const sanitized = sanitizeProfileContext(
+        {
+          declaredAllergies: ['sesame', 'Fenugreek'],
+          ageBand: 'under_18',
+          cityRegion: 'Pune, Maharashtra, India',
+          previouslyAssessedPrakriti: 'pitta',
+        },
+        'user_a_uid',
+        'a@example.com'
+      );
+      assert.equal(sanitized.uid, 'user_a_uid');
+      assert.equal(sanitized.email, 'a@example.com');
+
+      const analyzeRes = await fetch(`${baseUrl}/api/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-uid-user-a-token-123456',
+        },
+        body: JSON.stringify({
+          productName: 'Sesame Spice Bar',
+          confirmedIngredients: ['Sesame Seeds', 'Turmeric', 'Fenugreek'],
+          userConfirmed: true,
+          language: 'en',
+          sourceType: 'manual_entry',
+          uid: 'attacker_spoofed_uid',
+          profileContext: {
+            uid: 'attacker_spoofed_uid',
+            declaredAllergies: ['sesame', 'Fenugreek'],
+            ageBand: 'under_18',
+            cityRegion: 'Pune, Maharashtra, India',
+            previouslyAssessedPrakriti: 'pitta',
+          },
+        }),
+      });
+      assert.equal(analyzeRes.status, 200);
+      const report = (await analyzeRes.json()) as {
+        pediatricRestricted: boolean;
+        wellnessSuggestions: unknown[];
+        alerts: Array<{ severity: string; matchedIngredient: string }>;
+        seasonalContext: { cityRegion: string };
+      };
+      assert.equal(report.pediatricRestricted, true);
+      assert.equal(report.wellnessSuggestions.length, 0, 'Pediatric safety must apply via verified profileContext');
+      assert.ok(
+        report.alerts.some((a) => a.matchedIngredient.toLowerCase().includes('sesame')),
+        'Sesame allergy alert must fire'
+      );
+      assert.ok(
+        report.alerts.some((a) => a.matchedIngredient.toLowerCase().includes('fenugreek')),
+        'Custom allergy stored inside declaredAllergies must also trigger safety alert'
+      );
+    } finally {
+      setTokenVerifierForTesting(null);
+      server.close();
+    }
+  });
+
+  await test('9.3 Guest public routes work without auth and use neutral state only', async () => {
+    const app = createApiApp();
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const learnRes = await fetch(`${baseUrl}/api/learn`);
+      assert.equal(learnRes.status, 200);
+      const learnBody = (await learnRes.json()) as { concepts: unknown[] };
+      assert.equal(learnBody.concepts.length, 6);
+
+      const samplesRes = await fetch(`${baseUrl}/api/samples`);
+      assert.equal(samplesRes.status, 200);
+      const samplesBody = (await samplesRes.json()) as { samples: Array<{ id: string }> };
+      assert.ok(samplesBody.samples.length >= 3);
+
+      const demoRes = await fetch(
+        `${baseUrl}/api/samples/${encodeURIComponent(samplesBody.samples[0].id)}/demo?lang=en`
+      );
+      assert.equal(demoRes.status, 200);
+      const demoReport = (await demoRes.json()) as {
+        productName: string;
+        pediatricRestricted: boolean;
+        seasonalContext: { cityRegion: string };
+      };
+      assert.equal(demoReport.pediatricRestricted, false);
+      assert.equal(demoReport.seasonalContext.cityRegion, 'Mumbai, Maharashtra, India');
+
+      const missingDemo = await fetch(`${baseUrl}/api/samples/nonexistent_sample/demo`);
+      assert.equal(missingDemo.status, 404);
+    } finally {
+      server.close();
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 10. GREETING, ONBOARDING HELPERS & FIRESTORE SECURITY RULES INVARIANTS
+  // ---------------------------------------------------------------------------
+  await test('10.1 Personalized greeting formats EN/HI FirstName and never derives from email', () => {
+    assert.equal(extractFirstName('  Soham   Deshmukh  '), 'Soham');
+    assert.equal(formatPersonalizedGreeting('Soham Deshmukh', 'en'), 'Namaste, Soham!');
+    assert.equal(formatPersonalizedGreeting('अनिता शर्मा', 'hi'), 'नमस्ते, अनिता!');
+    assert.equal(formatPersonalizedGreeting('', 'en'), null);
+    assert.equal(formatPersonalizedGreeting('   ', 'hi'), null);
+    assert.equal(formatPersonalizedGreeting(undefined, 'en'), null);
+
+    // Ensure App.tsx passes firebaseUser.displayName ?? '' cleanly to OnboardingView without email splitting
+    const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src', 'App.tsx'), 'utf8');
+    assert.ok(appSource.includes('initialDisplayName={firebaseUser.displayName ?? \'\'}'));
+    const onboardingSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'onboarding', 'OnboardingView.tsx'),
+      'utf8'
+    );
+    assert.ok(!onboardingSource.includes('email.split(\'@\')'), 'Onboarding must never derive displayName from email');
+  });
+
+  await test('10.2 Allergy merge/split preserves custom allergies cleanly in users/{uid}.declaredAllergies', () => {
+    const merged = mergeAllergiesForFirestore(['sesame', 'Dairy'], ['Fenugreek', 'sesame', '  Mustard Oil  ']);
+    assert.deepEqual(merged, ['sesame', 'dairy', 'Fenugreek', 'Mustard Oil']);
+
+    const split = splitAllergiesForUi(merged);
+    assert.deepEqual(split.standardAllergies, ['sesame', 'dairy']);
+    assert.deepEqual(split.customAllergies, ['Fenugreek', 'Mustard Oil']);
+  });
+
+  await test('10.3 Hardened firestore.rules and firebase-blueprint.json enforce UID isolation and data boundaries', () => {
+    const rulesSource = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+    assert.ok(rulesSource.includes('allow read, write: if false;'), 'Root default-deny rule required');
+    assert.ok(rulesSource.includes('allow list: if false;'), 'Collection listing on /users must be disabled');
+    assert.ok(rulesSource.includes('request.auth.token.email_verified == true'), 'Verified email check required');
+    assert.ok(rulesSource.includes('request.auth.uid == uid'), 'Strict UID ownership check required');
+    assert.ok(rulesSource.includes('incoming().email == existing().email'), 'Immutable email check required');
+    assert.ok(rulesSource.includes('incoming().createdAt == existing().createdAt'), 'Immutable createdAt check required');
+    assert.ok(rulesSource.includes("!('imageBase64' in data.analysisSummary)"), 'Base64 product image exclusion required');
+    assert.ok(rulesSource.includes('allow update: if false;'), 'Scan documents must be immutable once written');
+
+    const blueprint = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'firebase-blueprint.json'), 'utf8')
+    ) as { entities?: Record<string, unknown>; firestore?: Record<string, unknown> };
+    assert.ok(blueprint.entities?.UserProfileDoc);
+    assert.ok(blueprint.entities?.UserScanDoc);
+    assert.ok(blueprint.firestore?.['/users/{uid}']);
+    assert.ok(blueprint.firestore?.['/users/{uid}/scans/{scanId}']);
+  });
+
   console.log(`\nCompleted: ${passed} test(s) passed.`);
 }
 
 main();
+
 

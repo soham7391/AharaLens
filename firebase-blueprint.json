@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "UserProfileDoc": {
+      "title": "UserProfileDoc",
+      "description": "Authenticated user's private wellness profile, language preference, onboarding state, and consent metadata scoped to users/{uid}.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "User display name chosen during onboarding or edited in Profile.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address from Firebase Authentication.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "hi"],
+          "description": "Preferred UI and greeting language."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "True once the one-time consent and onboarding flow is finished."
+        },
+        "ageBand": {
+          "type": "string",
+          "enum": ["prefer_not_to_say", "under_18", "18_30", "31_45", "46_60", "60_plus"],
+          "description": "Broad non-clinical age band used for pediatric safety gating."
+        },
+        "declaredAllergies": {
+          "type": "array",
+          "description": "Standard and custom food sensitivities (max 40 combined items, kept bounded in rules)."
+        },
+        "dietaryPreferences": {
+          "type": "array",
+          "description": "User dietary preferences such as vegetarian, vegan, jain, no_added_sugar, low_sodium, caffeine_free."
+        },
+        "cityRegion": {
+          "type": "string",
+          "description": "User city or region for local weather and Ritu context, defaulting to Mumbai, Maharashtra, India.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "previouslyAssessedPrakriti": {
+          "type": "string",
+          "enum": ["unknown", "vata", "pitta", "kapha", "vata_pitta", "pitta_kapha", "vata_kapha", "tridoshic"],
+          "description": "Optional practitioner-assessed Prakriti. Never auto-diagnosed."
+        },
+        "consentVersion": {
+          "type": "string",
+          "description": "Consent acknowledgement version recorded during onboarding.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the profile document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the profile document was last updated."
+        }
+      },
+      "required": [
+        "displayName",
+        "email",
+        "preferredLanguage",
+        "onboardingCompleted",
+        "ageBand",
+        "declaredAllergies",
+        "dietaryPreferences",
+        "cityRegion",
+        "previouslyAssessedPrakriti",
+        "consentVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserScanDoc": {
+      "title": "UserScanDoc",
+      "description": "Authenticated user's saved packaged food ingredient analysis summary scoped under users/{uid}/scans/{scanId}. Does not store product images.",
+      "type": "object",
+      "properties": {
+        "productName": {
+          "type": "string",
+          "description": "User-confirmed packaged product name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "confirmedIngredients": {
+          "type": "array",
+          "description": "User-confirmed list of ingredient names."
+        },
+        "analysisSummary": {
+          "type": "object",
+          "description": "Structured educational analysis snapshot excluding product images."
+        },
+        "evidenceReferences": {
+          "type": "array",
+          "description": "List of classical evidence IDs and citation labels referenced in the scan."
+        },
+        "evidenceStatuses": {
+          "type": "array",
+          "description": "Evidence status classification values for the analyzed ingredients."
+        },
+        "safetyAlerts": {
+          "type": "array",
+          "description": "Allergy, cross-contact, dietary, or pediatric caution alerts raised for this scan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the scan summary was stored."
+        }
+      },
+      "required": [
+        "productName",
+        "confirmedIngredients",
+        "analysisSummary",
+        "evidenceReferences",
+        "evidenceStatuses",
+        "safetyAlerts",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfileDoc" },
+      "description": "Private UID-owned user profile document."
+    },
+    "/users/{uid}/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/UserScanDoc" },
+      "description": "Private UID-owned packaged food scan summary subcollection."
+    }
+  }
+}
