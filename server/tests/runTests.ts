@@ -31,6 +31,10 @@ import {
 import { semanticVerifier } from '../services/semanticVerifierInterface.ts';
 import { verifyIngredientInsight } from '../services/verificationService.ts';
 import {
+  clearDiagnosticProbeCache,
+  runIntegrationDiagnostics,
+} from '../services/integrationDiagnosticService.ts';
+import {
   clearWeatherCache,
   getSeasonalWeatherContext,
   setWeatherFetchForTesting,
@@ -1045,6 +1049,161 @@ async function main() {
       else process.env.WEATHERAPI_API_KEY = prevKey;
       if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
       else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.8 Concurrent duplicate weather lookups coalesce into one upstream request while preserving per-profile safety filters', async () => {
+    const prevTtl = process.env.WEATHER_CACHE_TTL_MS;
+    process.env.WEATHER_CACHE_TTL_MS = '720000';
+    clearWeatherCache();
+
+    let geoCalls = 0;
+    let forecastCalls = 0;
+
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      if (url.includes('geocoding-api.open-meteo.com')) {
+        geoCalls += 1;
+        return jsonResponse({
+          results: [{ latitude: 19.076, longitude: 72.8777, name: 'Mumbai', admin1: 'Maharashtra', country: 'India' }],
+        });
+      }
+      forecastCalls += 1;
+      return jsonResponse({
+        current: {
+          time: '2026-12-10T10:00',
+          temperature_2m: 28.5,
+          relative_humidity_2m: 60,
+          precipitation: 0,
+          wind_speed_10m: 10.5,
+          weather_code: 0,
+        },
+      });
+    });
+
+    try {
+      const adultProfile = makeProfile();
+      const minorProfile = makeProfile({ ageBand: 'under_18' });
+
+      const [resAdult, resMinor] = await Promise.all([
+        getSeasonalWeatherContext('Mumbai, Maharashtra, India', adultProfile, 11),
+        getSeasonalWeatherContext('mumbai, maharashtra, india', minorProfile, 11),
+      ]);
+
+      assert.equal(geoCalls, 1, 'Concurrent duplicate lookups must share a single geocoding request');
+      assert.equal(forecastCalls, 1, 'Concurrent duplicate lookups must share a single forecast request');
+      assert.equal(resAdult.temperatureC, 28.5);
+      assert.equal(resMinor.temperatureC, 28.5);
+      assert.ok(resAdult.seasonalConsiderations.length > 0);
+      assert.equal(
+        resMinor.seasonalConsiderations.length,
+        0,
+        'Pediatric safety filter must still strip tips on coalesced concurrent response'
+      );
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearWeatherCache();
+      if (prevTtl === undefined) delete process.env.WEATHER_CACHE_TTL_MS;
+      else process.env.WEATHER_CACHE_TTL_MS = prevTtl;
+    }
+  });
+
+  await test('6.9 Integration diagnostic distinguishes CONFIGURED, CONNECTED, NOT CONFIGURED, UNAVAILABLE, NOT TESTED without exposing secrets', async () => {
+    const prevWaKey = process.env.WEATHERAPI_API_KEY;
+    const prevAyurUrl = process.env.AYURPARAM_API_URL;
+    const prevAyurMode = process.env.AYURPARAM_MODE;
+    const prevOcrUrl = process.env.OCR_SERVICE_URL;
+    const prevSemUrl = process.env.SEMANTIC_VERIFIER_URL;
+
+    const secretWaKey = 'super-secret-wa-token-xyz-987';
+    process.env.WEATHERAPI_API_KEY = secretWaKey;
+    process.env.AYURPARAM_MODE = 'live';
+    process.env.AYURPARAM_API_URL = 'https://gpu.internal.example/v1/chat/completions';
+    process.env.OCR_SERVICE_URL = 'https://ocr.internal.example/extract';
+    delete process.env.SEMANTIC_VERIFIER_URL;
+    clearDiagnosticProbeCache();
+
+    let ayurInferenceHit = false;
+    setWeatherFetchForTesting(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('gpu.internal.example')) {
+        ayurInferenceHit = true;
+      }
+      if (url.includes('geocoding-api.open-meteo.com')) {
+        return jsonResponse({
+          results: [{ latitude: 19.076, longitude: 72.8777, name: 'Mumbai', admin1: 'Maharashtra', country: 'India' }],
+        });
+      }
+      if (url.includes('api.open-meteo.com/v1/forecast')) {
+        return jsonResponse({
+          current: {
+            time: '2026-12-10T10:00',
+            temperature_2m: 27.9,
+            relative_humidity_2m: 64,
+            precipitation: 0,
+            wind_speed_10m: 9.2,
+            weather_code: 0,
+          },
+        });
+      }
+      if (url.includes('api.weatherapi.com/v1/current.json')) {
+        return jsonResponse({ error: { code: 2006, message: 'API key invalid' } }, 401);
+      }
+      throw new Error(`Unexpected URL in test 6.9: ${url}`);
+    });
+
+    try {
+      // 1. Without live weather probe, configured WeatherAPI must report NOT TESTED (never CONNECTED)
+      const staticReport = await runIntegrationDiagnostics({ probeLiveWeather: false });
+      const staticWa = staticReport.integrations.find((i) => i.id === 'weatherapi')!;
+      assert.equal(staticWa.configurationStatus, 'CONFIGURED');
+      assert.equal(staticWa.connectionStatus, 'NOT TESTED');
+
+      // 2. With live weather probe, Open-Meteo is CONNECTED while HTTP 401 WeatherAPI is UNAVAILABLE;
+      //    AyurParam and OCR stay CONFIGURED + NOT TESTED; Semantic Verifier stays UNAVAILABLE.
+      const probedReport = await runIntegrationDiagnostics({
+        probeLiveWeather: true,
+        bypassCache: true,
+      });
+
+      const om = probedReport.integrations.find((i) => i.id === 'open-meteo')!;
+      const wa = probedReport.integrations.find((i) => i.id === 'weatherapi')!;
+      const ayur = probedReport.integrations.find((i) => i.id === 'ayurparam')!;
+      const ocr = probedReport.integrations.find((i) => i.id === 'ocr')!;
+      const sem = probedReport.integrations.find((i) => i.id === 'semantic-verifier')!;
+      const fb = probedReport.integrations.find((i) => i.id === 'firebase')!;
+
+      assert.equal(om.configurationStatus, 'CONFIGURED');
+      assert.equal(om.connectionStatus, 'CONNECTED');
+      assert.equal(wa.configurationStatus, 'CONFIGURED');
+      assert.equal(wa.connectionStatus, 'UNAVAILABLE');
+      assert.equal(ayur.configurationStatus, 'CONFIGURED');
+      assert.equal(ayur.connectionStatus, 'NOT TESTED');
+      assert.equal(ocr.configurationStatus, 'CONFIGURED');
+      assert.equal(ocr.connectionStatus, 'NOT TESTED');
+      assert.equal(sem.configurationStatus, 'NOT CONFIGURED');
+      assert.equal(sem.connectionStatus, 'UNAVAILABLE');
+      assert.equal(fb.configurationStatus, 'CONFIGURED');
+      assert.equal(fb.connectionStatus, 'NOT TESTED');
+      assert.equal(ayurInferenceHit, false, 'Diagnostic must never send AyurParam inference requests');
+
+      const serialized = JSON.stringify(probedReport);
+      assert.ok(!serialized.includes(secretWaKey), 'WEATHERAPI_API_KEY must never appear in diagnostic output');
+      assert.ok(!serialized.includes('?key='), 'Query key parameter must never appear in diagnostic output');
+    } finally {
+      setWeatherFetchForTesting(null);
+      clearDiagnosticProbeCache();
+      if (prevWaKey === undefined) delete process.env.WEATHERAPI_API_KEY;
+      else process.env.WEATHERAPI_API_KEY = prevWaKey;
+      if (prevAyurUrl === undefined) delete process.env.AYURPARAM_API_URL;
+      else process.env.AYURPARAM_API_URL = prevAyurUrl;
+      if (prevAyurMode === undefined) delete process.env.AYURPARAM_MODE;
+      else process.env.AYURPARAM_MODE = prevAyurMode;
+      if (prevOcrUrl === undefined) delete process.env.OCR_SERVICE_URL;
+      else process.env.OCR_SERVICE_URL = prevOcrUrl;
+      if (prevSemUrl === undefined) delete process.env.SEMANTIC_VERIFIER_URL;
+      else process.env.SEMANTIC_VERIFIER_URL = prevSemUrl;
     }
   });
 

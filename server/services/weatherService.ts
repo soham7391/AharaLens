@@ -15,7 +15,7 @@ interface RituDefinition {
   considerationsHi: string[];
 }
 
-interface NormalizedWeatherPayload {
+export interface NormalizedWeatherPayload {
   cityRegion: string;
   locationName: string | null;
   locationRegion: string | null;
@@ -32,6 +32,15 @@ interface NormalizedWeatherPayload {
   backupProviderUsed: boolean;
 }
 
+export interface WeatherProbeResult {
+  provider: 'open-meteo' | 'weatherapi';
+  configured: boolean;
+  connected: boolean;
+  httpStatus: number | null;
+  payload: NormalizedWeatherPayload | null;
+  errorSummary: string | null;
+}
+
 interface WeatherCacheEntry {
   expiresAt: number;
   payload: NormalizedWeatherPayload;
@@ -40,6 +49,7 @@ interface WeatherCacheEntry {
 type FetchFn = typeof fetch;
 
 const weatherCache = new Map<string, WeatherCacheEntry>();
+const inFlightWeatherLookups = new Map<string, Promise<NormalizedWeatherPayload | null>>();
 let customFetchForTesting: FetchFn | null = null;
 
 export function setWeatherFetchForTesting(fetchImpl: FetchFn | null): void {
@@ -48,6 +58,7 @@ export function setWeatherFetchForTesting(fetchImpl: FetchFn | null): void {
 
 export function clearWeatherCache(): void {
   weatherCache.clear();
+  inFlightWeatherLookups.clear();
 }
 
 export function getWeatherCacheSize(): number {
@@ -441,12 +452,27 @@ async function fetchFromOpenMeteo(
   };
 }
 
-async function fetchFromWeatherApi(
+function sanitizeWeatherErrorMessage(error: unknown, apiKey?: string | null): string {
+  const raw = error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown weather lookup error';
+  let sanitized = raw.replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]');
+  if (apiKey && apiKey.trim().length > 0) {
+    sanitized = sanitized.split(apiKey.trim()).join('[REDACTED]');
+  }
+  return sanitized;
+}
+
+interface WeatherApiFetchOutcome {
+  payload: NormalizedWeatherPayload | null;
+  httpStatus: number | null;
+  errorSummary: string | null;
+}
+
+async function fetchFromWeatherApiWithMeta(
   cleanCity: string,
   isExplicitUserLocation: boolean,
   apiKey: string,
   timeoutMs: number
-): Promise<NormalizedWeatherPayload | null> {
+): Promise<WeatherApiFetchOutcome> {
   const fetchFn = getActiveFetch();
   const endpoint = new URL('https://api.weatherapi.com/v1/current.json');
   endpoint.searchParams.set('key', apiKey);
@@ -458,7 +484,11 @@ async function fetchFromWeatherApi(
   });
 
   if (!res.ok) {
-    return null;
+    return {
+      payload: null,
+      httpStatus: res.status,
+      errorSummary: `WeatherAPI returned HTTP ${res.status}`,
+    };
   }
 
   const data = (await res.json()) as {
@@ -490,7 +520,11 @@ async function fetchFromWeatherApi(
     typeof data.current.humidity !== 'number' ||
     !Number.isFinite(data.current.humidity)
   ) {
-    return null;
+    return {
+      payload: null,
+      httpStatus: res.status,
+      errorSummary: 'WeatherAPI response missing required location or meteorological fields',
+    };
   }
 
   const locationName = data.location.name.trim();
@@ -513,37 +547,51 @@ async function fetchFromWeatherApi(
       : null;
 
   return {
-    cityRegion: formatDisplayCityRegion(
-      cleanCity,
-      isExplicitUserLocation,
+    httpStatus: res.status,
+    errorSummary: null,
+    payload: {
+      cityRegion: formatDisplayCityRegion(
+        cleanCity,
+        isExplicitUserLocation,
+        locationName,
+        locationRegion,
+        locationCountry
+      ),
       locationName,
       locationRegion,
-      locationCountry
-    ),
-    locationName,
-    locationRegion,
-    locationCountry,
-    temperatureC: Math.round(data.current.temp_c * 10) / 10,
-    humidityPercent: Math.round(data.current.humidity),
-    precipitationMm:
-      typeof data.current.precip_mm === 'number' && Number.isFinite(data.current.precip_mm)
-        ? Math.round(data.current.precip_mm * 10) / 10
-        : null,
-    windKph:
-      typeof data.current.wind_kph === 'number' && Number.isFinite(data.current.wind_kph)
-        ? Math.round(data.current.wind_kph * 10) / 10
-        : null,
-    weatherCondition: conditionText,
-    weatherConditionHi: mapWeatherApiConditionToHindi(conditionCode, conditionText),
-    weatherCode: conditionCode,
-    lastUpdatedEpoch:
-      typeof data.current.last_updated_epoch === 'number' &&
-      Number.isFinite(data.current.last_updated_epoch)
-        ? Math.trunc(data.current.last_updated_epoch)
-        : null,
-    weatherSource: 'weatherapi',
-    backupProviderUsed: true,
+      locationCountry,
+      temperatureC: Math.round(data.current.temp_c * 10) / 10,
+      humidityPercent: Math.round(data.current.humidity),
+      precipitationMm:
+        typeof data.current.precip_mm === 'number' && Number.isFinite(data.current.precip_mm)
+          ? Math.round(data.current.precip_mm * 10) / 10
+          : null,
+      windKph:
+        typeof data.current.wind_kph === 'number' && Number.isFinite(data.current.wind_kph)
+          ? Math.round(data.current.wind_kph * 10) / 10
+          : null,
+      weatherCondition: conditionText,
+      weatherConditionHi: mapWeatherApiConditionToHindi(conditionCode, conditionText),
+      weatherCode: conditionCode,
+      lastUpdatedEpoch:
+        typeof data.current.last_updated_epoch === 'number' &&
+        Number.isFinite(data.current.last_updated_epoch)
+          ? Math.trunc(data.current.last_updated_epoch)
+          : null,
+      weatherSource: 'weatherapi',
+      backupProviderUsed: true,
+    },
   };
+}
+
+async function fetchFromWeatherApi(
+  cleanCity: string,
+  isExplicitUserLocation: boolean,
+  apiKey: string,
+  timeoutMs: number
+): Promise<NormalizedWeatherPayload | null> {
+  const result = await fetchFromWeatherApiWithMeta(cleanCity, isExplicitUserLocation, apiKey, timeoutMs);
+  return result.payload;
 }
 
 function buildSeasonalContextResponse(
@@ -610,6 +658,121 @@ function buildSeasonalContextResponse(
   };
 }
 
+async function resolveWeatherPayloadWithFailover(
+  cleanCity: string,
+  isExplicitUserLocation: boolean,
+  timeoutMs: number
+): Promise<NormalizedWeatherPayload | null> {
+  let resolvedPayload: NormalizedWeatherPayload | null = null;
+
+  // 1. Primary Provider: Open-Meteo
+  try {
+    resolvedPayload = await fetchFromOpenMeteo(cleanCity, isExplicitUserLocation, timeoutMs);
+  } catch (error) {
+    const message = sanitizeWeatherErrorMessage(error);
+    console.warn(`Open-Meteo weather lookup failed (${message}); checking backup provider.`);
+  }
+
+  // 2. Automatic Backup Provider: WeatherAPI.com (only when Open-Meteo failed/incomplete)
+  if (!resolvedPayload) {
+    const weatherApiKey = getWeatherApiKey();
+    if (weatherApiKey) {
+      try {
+        resolvedPayload = await fetchFromWeatherApi(
+          cleanCity,
+          isExplicitUserLocation,
+          weatherApiKey,
+          timeoutMs
+        );
+      } catch (error) {
+        const message = sanitizeWeatherErrorMessage(error, weatherApiKey);
+        console.warn(`WeatherAPI backup lookup failed (${message}); weather marked unavailable.`);
+      }
+    }
+  }
+
+  return resolvedPayload;
+}
+
+export async function probeOpenMeteoDirect(
+  cityRegion = DEFAULT_WEATHER_LOCATION
+): Promise<WeatherProbeResult> {
+  const cleanCity = (cityRegion ?? '').trim() || DEFAULT_WEATHER_LOCATION;
+  try {
+    const payload = await fetchFromOpenMeteo(cleanCity, true, getWeatherTimeoutMs());
+    if (!payload) {
+      return {
+        provider: 'open-meteo',
+        configured: true,
+        connected: false,
+        httpStatus: null,
+        payload: null,
+        errorSummary: 'Open-Meteo returned no resolved location or forecast payload',
+      };
+    }
+    return {
+      provider: 'open-meteo',
+      configured: true,
+      connected: true,
+      httpStatus: 200,
+      payload,
+      errorSummary: null,
+    };
+  } catch (error) {
+    return {
+      provider: 'open-meteo',
+      configured: true,
+      connected: false,
+      httpStatus: null,
+      payload: null,
+      errorSummary: sanitizeWeatherErrorMessage(error),
+    };
+  }
+}
+
+export async function probeWeatherApiDirect(
+  cityRegion = DEFAULT_WEATHER_LOCATION
+): Promise<WeatherProbeResult> {
+  const weatherApiKey = getWeatherApiKey();
+  if (!weatherApiKey) {
+    return {
+      provider: 'weatherapi',
+      configured: false,
+      connected: false,
+      httpStatus: null,
+      payload: null,
+      errorSummary: 'WEATHERAPI_API_KEY is not configured',
+    };
+  }
+
+  const cleanCity = (cityRegion ?? '').trim() || DEFAULT_WEATHER_LOCATION;
+  try {
+    const outcome = await fetchFromWeatherApiWithMeta(
+      cleanCity,
+      true,
+      weatherApiKey,
+      getWeatherTimeoutMs()
+    );
+    return {
+      provider: 'weatherapi',
+      configured: true,
+      connected: Boolean(outcome.payload),
+      httpStatus: outcome.httpStatus,
+      payload: outcome.payload,
+      errorSummary: outcome.errorSummary,
+    };
+  } catch (error) {
+    return {
+      provider: 'weatherapi',
+      configured: true,
+      connected: false,
+      httpStatus: null,
+      payload: null,
+      errorSummary: sanitizeWeatherErrorMessage(error, weatherApiKey),
+    };
+  }
+}
+
 export async function getSeasonalWeatherContext(
   cityRegion: string,
   profile?: UserProfile,
@@ -627,42 +790,45 @@ export async function getSeasonalWeatherContext(
     if (cached && cached.expiresAt > Date.now()) {
       return buildSeasonalContextResponse(cached.payload, cleanCity, monthIndex, profile);
     }
+
+    const existingInFlight = inFlightWeatherLookups.get(cacheKey);
+    if (existingInFlight) {
+      const sharedPayload = await existingInFlight;
+      return buildSeasonalContextResponse(sharedPayload, cleanCity, monthIndex, profile);
+    }
   }
 
   const timeoutMs = getWeatherTimeoutMs();
   let resolvedPayload: NormalizedWeatherPayload | null = null;
 
-  // 1. Primary Provider: Open-Meteo
-  try {
-    resolvedPayload = await fetchFromOpenMeteo(cleanCity, isExplicitUserLocation, timeoutMs);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    console.warn(`Open-Meteo weather lookup failed (${message}); checking backup provider.`);
-  }
-
-  // 2. Automatic Backup Provider: WeatherAPI.com (only when Open-Meteo failed/incomplete)
-  if (!resolvedPayload) {
-    const weatherApiKey = getWeatherApiKey();
-    if (weatherApiKey) {
-      try {
-        resolvedPayload = await fetchFromWeatherApi(
-          cleanCity,
-          isExplicitUserLocation,
-          weatherApiKey,
-          timeoutMs
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
-        console.warn(`WeatherAPI backup lookup failed (${message}); weather marked unavailable.`);
+  if (ttlMs > 0) {
+    const lookupPromise = (async () => {
+      const payload = await resolveWeatherPayloadWithFailover(
+        cleanCity,
+        isExplicitUserLocation,
+        timeoutMs
+      );
+      if (payload) {
+        weatherCache.set(cacheKey, {
+          expiresAt: Date.now() + ttlMs,
+          payload,
+        });
       }
-    }
-  }
+      return payload;
+    })();
 
-  if (resolvedPayload && ttlMs > 0) {
-    weatherCache.set(cacheKey, {
-      expiresAt: Date.now() + ttlMs,
-      payload: resolvedPayload,
-    });
+    inFlightWeatherLookups.set(cacheKey, lookupPromise);
+    try {
+      resolvedPayload = await lookupPromise;
+    } finally {
+      inFlightWeatherLookups.delete(cacheKey);
+    }
+  } else {
+    resolvedPayload = await resolveWeatherPayloadWithFailover(
+      cleanCity,
+      isExplicitUserLocation,
+      timeoutMs
+    );
   }
 
   return buildSeasonalContextResponse(resolvedPayload, cleanCity, monthIndex, profile);

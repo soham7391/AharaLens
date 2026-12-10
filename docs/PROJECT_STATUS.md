@@ -22,7 +22,7 @@ Verified against source code and executed commands on **2026-12-10**.
 | Your Analysis Summary | **COMPLETED AND TESTED** | `AnalysisSummarySection.tsx` & `deriveAnalysisSummaryOverview`; test `11.4` and live `/api/samples/:id/demo` check verify exact factual counts and zero confidence percentages |
 | Why Am I Seeing These Suggestions | **COMPLETED AND TESTED** | `WhySeeingThisSection.tsx` & `buildPersonalizationTransparency`; test `11.5` confirms non-PII context exposure, real `sourceIds`, and pediatric gating |
 | Independent semantic verification | **PENDING** | `MultilingualNliVerifierStub` (`semanticVerifierInterface.ts`) explicitly returns `unavailable`; `SEMANTIC_VERIFIER_URL` is unconnected |
-| Open-Meteo & WeatherAPI fallback | **IMPLEMENTED BUT PARTIALLY TESTED** | Live Open-Meteo call succeeded on `2026-12-10` for Mumbai; WeatherAPI failover passes mock-HTTP tests `6.1`–`6.7` while live WeatherAPI key is unset |
+| Open-Meteo & WeatherAPI fallback | **COMPLETED AND TESTED** | Live Open-Meteo (`27.2°C`) and live WeatherAPI.com (`27.9°C`, Mumbai HTTP `200`) both verified on `2026-12-10`; failover & request coalescing tests `6.1`–`6.9` pass |
 | Ritu/weather contextual personalization | **COMPLETED AND TESTED** | `weatherService.ts`, `personalizationService.ts`, `safetyService.ts`; tests `2.5`, `2.6`, `6.5`, `6.7`, `11.5` pass |
 | Hindi & English interface | **COMPLETED AND TESTED** | `src/i18n/translations.ts` covers all UI views cleanly; tests `7.2` and `11.6` pass |
 | Hindi/English offline Learn audio | **COMPLETED AND TESTED** | All 12 MP3 files (`en/` & `hi/`, >50KB each) exist in `public/audio/learn/` with `LEARN_AUDIO_MANIFEST` and `LearnAudioController`; tests `8.1`–`8.3` pass |
@@ -35,17 +35,17 @@ Verified against source code and executed commands on **2026-12-10**.
 
 ## 2. Verification & Test Breakdown (`2026-12-10`)
 
-- **Automated Test Suite (`npm test`)**: **47 passed, 0 failed** (`tsx server/tests/runTests.ts`).
-- **Production Bundle (`npm run build`)**: **Passed** (`vite build`, 1703 modules bundled into `dist/`).
+- **Automated Test Suite (`npm test`)**: **49 passed, 0 failed** (`tsx server/tests/runTests.ts`).
+- **Production Bundle (`npm run build`)**: **Passed** (`vite build`).
 - **TypeScript Type Check (`npm run lint`)**: **Passed** (`tsc --noEmit`, 0 errors).
 - **Security Rules Static Lint (`npx eslint firestore.rules`)**: **Passed** (`@firebase/eslint-plugin-security-rules`, 0 issues).
 - **Real External API Calls Tested**:
-  - `GET /api/weather` calling live `geocoding-api.open-meteo.com` and `api.open-meteo.com` returned live Mumbai readings (`weatherSource: "open-meteo"`).
+  - `GET /api/weather` & `npm run check:integrations -- --server http://127.0.0.1:3000` calling live Open-Meteo returned Mumbai readings (`HTTP 200`, `27.2°C`, `72%` humidity, `weatherSource: "open-meteo"`).
+  - `GET /api/diagnostics/integrations?probeWeather=true` calling live `https://api.weatherapi.com/v1/current.json` inside the server runtime returned live Mumbai readings (`HTTP 200`, `27.9°C`, `59%` humidity, `0mm` precip, `9.7 km/h` wind, `"Smoky haze"`, `weatherSource: "weatherapi"`).
   - `GET /api/samples/sample_turmeric_ginger_tea/demo?lang=hi` returned live `demo-unverified` passport structure and Open-Meteo seasonal context.
 - **Untested Against Live External Services**:
   - Live `AyurParam-2.9B` GPU inference (`AYURPARAM_API_URL` unset).
   - Live external image OCR (`OCR_SERVICE_URL` unset).
-  - Live WeatherAPI.com HTTP request (`WEATHERAPI_API_KEY` unset).
   - Live independent NLI verifier (`SEMANTIC_VERIFIER_URL` unconnected).
   - Automated multi-user browser/Firestore Emulator E2E tests for Google Sign-In, Firestore CRUD, and cross-user isolation.
 
@@ -61,10 +61,9 @@ Verified against source code and executed commands on **2026-12-10**.
 5. **Final Multi-User Security Verification**: Run two-account end-to-end tests against live Cloud Firestore / Firestore Emulator confirming cross-user read/write denial, guest restrictions, and deployed rules parity.
 
 ### P1 — Product Completion
-1. **Real WeatherAPI Backup Key Check**: Configure `WEATHERAPI_API_KEY` in production secrets and verify live backup failover.
-2. **Verified Source-Link Audit on Populated Corpus**: Validate `"View Original Source"` links once authentic primary/secondary URLs are added to `classicalCorpus.ts`.
-3. **Firebase Persistence & Profile E2E Walkthrough**: Verify Google Sign-In, one-time onboarding, scan history persistence across devices, and full Firestore deletion in a live browser session.
-4. **Real Product Lookup Integration (Open Food Facts)**: Optional packaged barcode/product lookup if prioritized for Phase 2.
+1. **Verified Source-Link Audit on Populated Corpus**: Validate `"View Original Source"` links once authentic primary/secondary URLs are added to `classicalCorpus.ts`.
+2. **Firebase Persistence & Profile E2E Walkthrough**: Verify Google Sign-In, one-time onboarding, scan history persistence across devices, and full Firestore deletion in a live browser session.
+3. **Real Product Lookup Integration (Open Food Facts)**: Optional packaged barcode/product lookup if prioritized for Phase 2.
 
 ### P2 — Future Improvements
 1. **Animated AharaLens Bilingual Wordmark** in header/landing (respecting `prefers-reduced-motion`).

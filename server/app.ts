@@ -17,6 +17,7 @@ import {
   type VerifiedFirebaseUser,
 } from './services/firebaseAuthService.ts';
 import { identifyIngredients } from './services/ingredientIdentificationService.ts';
+import { runIntegrationDiagnostics } from './services/integrationDiagnosticService.ts';
 import {
   extractIngredientsFromScan,
   isExternalOcrConfigured,
@@ -265,6 +266,24 @@ export function createApiApp(): express.Express {
           : 'Open-Meteo + Ritu Calendar (WeatherAPI not configured)',
     };
     res.json(capabilities);
+  });
+
+  app.get('/api/diagnostics/integrations', async (req, res) => {
+    try {
+      const probeLiveWeather = req.query.probeWeather === 'true';
+      const city =
+        typeof req.query.city === 'string' && req.query.city.trim()
+          ? req.query.city.trim().slice(0, 120)
+          : 'Mumbai, Maharashtra, India';
+      const report = await runIntegrationDiagnostics({
+        probeLiveWeather,
+        city,
+      });
+      res.json(report);
+    } catch (error) {
+      console.error('Integration diagnostic endpoint error:', error);
+      res.status(500).json({ error: 'Unable to run integration diagnostics.' });
+    }
   });
 
   app.get('/api/samples', (_req, res) => {

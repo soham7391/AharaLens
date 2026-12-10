@@ -28,7 +28,7 @@ Every variable below was verified directly against `server.ts`, `vite.config.ts`
 | `AYURPARAM_CACHE_TTL_MS` | In-memory TTL cache window (ms) per model, ingredient, evidence IDs, and language | `"300000"` (5 min) | Optional | `.env` / server secrets | **NOT SET** in runtime (defaults to `300000`); set in `.env.example` |
 | `OCR_SERVICE_URL` | External HTTP OCR endpoint accepting `{ frontImageBase64, backImageBase64 }` | `""` | Optional (falls back to manual text / sample presets) | `.env` / server secrets | **NOT SET** (`""` in `.env.example`) |
 | `OCR_SERVICE_KEY` | Optional Bearer token for `OCR_SERVICE_URL` | `""` | Optional | `.env` / server secrets | **NOT SET** (`""` in `.env.example`) |
-| `WEATHERAPI_API_KEY` | Server-side key enabling WeatherAPI.com automatic backup if Open-Meteo fails | `""` | Optional (Open-Meteo works without a key) | `.env` / AI Studio Secrets | **NOT SET** in current runtime (`""` in `.env.example`; confirmed via `/api/capabilities`) |
+| `WEATHERAPI_API_KEY` | Server-side key enabling WeatherAPI.com automatic backup if Open-Meteo fails | `""` | Optional (Open-Meteo works without a key) | `.env` / AI Studio Secrets | **SET** in running server runtime (`CONNECTED` for Mumbai); not set in standalone subshell unless `.env` exists |
 | `WEATHER_TIMEOUT_MS` | Timeout (ms) per upstream weather HTTP request | `"5000"` | Optional | `.env` / server config | **NOT SET** in runtime (defaults to `5000`); set in `.env.example` |
 | `WEATHER_CACHE_TTL_MS` | In-memory normalized weather cache duration (ms) per city | `"720000"` (12 min) | Optional | `.env` / server config | **NOT SET** in runtime (defaults to `720000`); set in `.env.example` |
 | `SEMANTIC_VERIFIER_URL` | Reserved URL for a future independent multilingual NLI semantic verifier | `""` | Optional (stub ignores and stays `unavailable`) | `.env` / server secrets | **NOT SET** (`""` in `.env.example`) |
@@ -107,5 +107,9 @@ Once the GPU endpoint is configured:
 - **Missing Key & Dual Failure**: If `WEATHERAPI_API_KEY` is unset, `backupProviderStatus` reports `"not-configured"` and Open-Meteo continues operating normally. If both fail (or Open-Meteo fails with no key configured), `weatherUnavailable: true`, `weatherSource: "unavailable"`, numeric fields stay `null`, and only Calendar Ritu guidance is returned.
 - **Default Location, Caching & Attribution**:
   - Defaults to **`Mumbai, Maharashtra, India`** whenever no user city is set; explicit user-selected cities are never overwritten by Mumbai.
-  - Per-city weather payloads are cached for `WEATHER_CACHE_TTL_MS` (default `720000` ms / 12 minutes), while pediatric (`under_18`) and allergy/dietary safety filters execute fresh on every request.
+  - Per-city weather payloads are cached for `WEATHER_CACHE_TTL_MS` (default `720000` ms / 12 minutes) with in-flight concurrent request coalescing, while pediatric (`under_18`) and allergy/dietary safety filters execute fresh on every request.
   - UI displays explicit attribution (`Weather by Open-Meteo` or `Weather by WeatherAPI`) separate from `Calendar Ritu`.
+
+### Server-Side Integration Diagnostic Command
+- Run `npm run check:integrations` (uses local `.env`/shell env) or `npm run check:integrations -- --server http://127.0.0.1:3000` (queries the running Express server's secret-free `/api/diagnostics/integrations?probeWeather=true` endpoint).
+- Reports `CONFIGURED`, `CONNECTED`, `NOT CONFIGURED`, `UNAVAILABLE`, or `NOT TESTED` for Open-Meteo, WeatherAPI, AyurParam, OCR, Semantic Verifier, and Firebase without exposing secrets or invoking live AyurParam inference.

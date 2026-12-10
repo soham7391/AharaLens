@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx server/tests/runTests.ts"
+    "test": "tsx server/tests/runTests.ts",
+    "check:integrations": "tsx server/scripts/checkIntegrations.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

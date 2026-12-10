@@ -54,7 +54,7 @@ Statuses reflect verified codebase state and executed tests on **2026-12-10**. S
 | Your Analysis Summary | **COMPLETED AND TESTED** | Exact counts & zero confidence/safety scores (`11.4`) |
 | Why Am I Seeing These Suggestions? | **COMPLETED AND TESTED** | Exposes only active non-PII context & real `sourceIds` (`11.5`) |
 | Independent semantic verification | **PENDING** | `MultilingualNliVerifierStub` unconnected (`status: 'unavailable'`) |
-| Open-Meteo & WeatherAPI fallback | **IMPLEMENTED BUT PARTIALLY TESTED** | Open-Meteo tested live; WeatherAPI failover passes mocks (`6.1`–`6.7`), `WEATHERAPI_API_KEY` currently `NOT SET` |
+| Open-Meteo & WeatherAPI fallback | **COMPLETED AND TESTED** | Open-Meteo and WeatherAPI.com both verified live for Mumbai (`HTTP 200`); failover & coalescing tests `6.1`–`6.9` pass |
 | Ritu/weather contextual personalization | **COMPLETED AND TESTED** | Calendar Ritu + profile safety guards (`2.5`–`2.6`, `6.5`, `6.7`, `11.5`) |
 | Hindi and English interface | **COMPLETED AND TESTED** | Verified across all views (`7.2`, `11.6`) |
 | Hindi/English offline Learn audio | **COMPLETED AND TESTED** | All 12 EN & HI MP3 files bundled + controller tests (`8.1`–`8.3`) |
@@ -69,15 +69,16 @@ Statuses reflect verified codebase state and executed tests on **2026-12-10**. S
 
 Executed on **2026-12-10**:
 
-- **`npm test` (`tsx server/tests/runTests.ts`)**: **47 passed, 0 failed** (covers ingredient/allergen matching, pediatric/safety filters, verification ID checks, AyurParam fail-explicit/mock server tests, Open-Meteo/WeatherAPI failover mocks, Report Issue guidance, all 12 offline MP3 assets, Firebase token enforcement, security rule invariants, Evidence Passport, Analysis Summary, personalization transparency, and bilingual UI strings).
-- **`npm run build` (`vite build`)**: **Passed** (`1703` modules built cleanly into `dist/`).
+- **`npm test` (`tsx server/tests/runTests.ts`)**: **49 passed, 0 failed** (covers ingredient/allergen matching, pediatric/safety filters, verification ID checks, AyurParam fail-explicit/mock server tests, Open-Meteo/WeatherAPI failover mocks, concurrent weather request deduplication, integration diagnostic status rules, Report Issue guidance, all 12 offline MP3 assets, Firebase token enforcement, security rule invariants, Evidence Passport, Analysis Summary, personalization transparency, and bilingual UI strings).
+- **`npm run build` (`vite build`)**: **Passed**.
 - **`npm run lint` (`tsc --noEmit`)**: **Passed** (`0` TypeScript errors).
 - **Real External API Tests**:
-  - Live **Open-Meteo** lookup via `GET /api/weather` and `GET /api/samples/sample_turmeric_ginger_tea/demo?lang=hi` returned live weather for `Mumbai, Maharashtra, India` (`weatherSource: "open-meteo"`, `backupStatus: "not-configured"`).
+  - Live **Open-Meteo** lookup for `Mumbai, Maharashtra, India` succeeded (`HTTP 200`, `weatherSource: "open-meteo"`, `27.2°C`, `72%` humidity).
+  - Live **WeatherAPI.com** (`https://api.weatherapi.com/v1/current.json`) lookup executed inside the running server runtime for `Mumbai, Maharashtra, India` succeeded (`HTTP 200`, `27.9°C`, `59%` humidity, `0mm` precip, `9.7 km/h` wind, `"Smoky haze"`).
+  - Verified via **`npm run check:integrations -- --server http://127.0.0.1:3000`** (`GET /api/diagnostics/integrations?probeWeather=true`).
 - **Untested Against Live External Infrastructure**:
   - Live `AyurParam-2.9B` GPU inference (`AYURPARAM_API_URL` unset).
   - Live external image OCR (`OCR_SERVICE_URL` unset) and independent NLI verifier (`SEMANTIC_VERIFIER_URL` unconnected).
-  - Live `WeatherAPI.com` call (`WEATHERAPI_API_KEY` unset).
   - Live multi-user Firebase Authentication & Firestore cross-account read/write E2E tests in browser/emulator.
 
 ---
@@ -104,7 +105,7 @@ Full variable-by-variable details live in **[docs/ENVIRONMENT_SETUP.md](docs/ENV
 | `AYURPARAM_CACHE_TTL_MS` | Inference cache TTL (ms) | `"300000"` | Optional | `.env` / secrets | **NOT SET** (uses default) |
 | `OCR_SERVICE_URL` | External packaged-label OCR URL | `""` | Optional | `.env` / secrets | **NOT SET** |
 | `OCR_SERVICE_KEY` | Bearer token for OCR endpoint | `""` | Optional | `.env` / secrets | **NOT SET** |
-| `WEATHERAPI_API_KEY` | WeatherAPI.com backup provider key | `""` | Optional | `.env` / secrets | **NOT SET** (confirmed via `/api/capabilities`) |
+| `WEATHERAPI_API_KEY` | WeatherAPI.com backup provider key | `""` | Optional | `.env` / AI Studio Secrets | **SET** in server runtime (`CONNECTED` for Mumbai); unset in isolated shell |
 | `WEATHER_TIMEOUT_MS` | Weather HTTP timeout (ms) | `"5000"` | Optional | `.env` / config | **NOT SET** (uses default) |
 | `WEATHER_CACHE_TTL_MS` | Per-city weather cache TTL (ms) | `"720000"` | Optional | `.env` / config | **NOT SET** (uses default) |
 | `SEMANTIC_VERIFIER_URL` | Reserved NLI verifier URL (stubbed) | `""` | Optional | `.env` / secrets | **NOT SET** |
@@ -135,7 +136,7 @@ Setting `AYURPARAM_MODE=live` without `AYURPARAM_API_URL` explicitly fails (`HTT
   - Connect independent multilingual NLI semantic verifier (`SEMANTIC_VERIFIER_URL`).
   - Run final live multi-user Firebase security & cross-account isolation tests.
 - **P1 — Product Completion**:
-  - Validate source links across populated verified corpus entries and run live `WeatherAPI.com` failover check (`WEATHERAPI_API_KEY`).
+  - Validate source links across populated verified corpus entries.
   - Complete live browser E2E verification for Firebase persistence, profile updates, and account deletion.
   - Real product lookup integration (Open Food Facts), if prioritized.
 - **P2 — Future Improvements**:
