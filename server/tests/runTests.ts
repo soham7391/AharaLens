@@ -58,13 +58,13 @@ import {
   validateSafeHttpUrl,
 } from '../../src/utils/evidencePassport.ts';
 import {
-  COMPLAINT_FILING_STEPS,
-  FSSAI_HELPDESK_EMAIL,
-  FSSAI_HELPLINE,
+  AYUSH_SURAKSHA_FAQ_URL,
+  AYUSH_SURAKSHA_FORM_URL,
+  COMPLAINT_PATHWAYS,
+  FSSAI_FAQ_URL,
+  FSSAI_PORTAL_URL,
   NAV_SECTION_ORDER,
-  OFFICIAL_COMPLAINT_PORTAL_URL,
   OFFICIAL_COMPLAINT_RESOURCES,
-  SUPPORTED_EVIDENCE_FORMATS,
 } from '../../src/data/reportIssueGuidance.ts';
 import { createApiApp, sanitizeProfileContext } from '../app.ts';
 import {
@@ -1208,17 +1208,27 @@ async function main() {
   });
 
   // ---------------------------------------------------------------------------
-  // 7. REPORT A FOOD ISSUE GUIDANCE & ADVISORY REMOVAL TESTS
+  // 7. REPORT ISSUE GUIDANCE & ADVISORY REMOVAL TESTS
   // ---------------------------------------------------------------------------
-  await test('7.1 Official FSSAI links, helpline, email, and 7 complaint steps match official guidance', () => {
+  await test('7.1 Official FSSAI and Ayush Suraksha links match differentiated complaint pathways', () => {
+    assert.equal(FSSAI_PORTAL_URL, 'https://foscos.fssai.gov.in/consumergrievance/Food');
+    assert.equal(FSSAI_FAQ_URL, 'https://foscos.fssai.gov.in/consumergrievance/faqs');
+    assert.equal(AYUSH_SURAKSHA_FORM_URL, 'https://suraksha.ayush.gov.in/oa_form');
+    assert.equal(AYUSH_SURAKSHA_FAQ_URL, 'https://www.suraksha.ayush.gov.in/faq');
+
+    assert.equal(COMPLAINT_PATHWAYS.length, 2);
+    assert.deepEqual(
+      COMPLAINT_PATHWAYS.map((p) => p.id),
+      ['fssai', 'ayush_suraksha']
+    );
+
     const expectedUrls = [
       'https://foscos.fssai.gov.in/consumergrievance/Food',
       'https://foscos.fssai.gov.in/consumergrievance/faqs',
-      'https://foscos.fssai.gov.in/consumergrievance/general-information',
-      'https://www.fssai.gov.in/about-us/grievance',
-      'https://fssai.gov.in/consumers',
+      'https://suraksha.ayush.gov.in/oa_form',
+      'https://www.suraksha.ayush.gov.in/faq',
     ];
-    assert.equal(OFFICIAL_COMPLAINT_RESOURCES.length, 5);
+    assert.equal(OFFICIAL_COMPLAINT_RESOURCES.length, 4);
     assert.deepEqual(
       OFFICIAL_COMPLAINT_RESOURCES.map((r) => r.url),
       expectedUrls
@@ -1226,46 +1236,67 @@ async function main() {
     for (const resource of OFFICIAL_COMPLAINT_RESOURCES) {
       const parsed = new URL(resource.url);
       assert.equal(parsed.protocol, 'https:');
-      assert.ok(parsed.hostname.endsWith('fssai.gov.in'));
+      assert.ok(
+        parsed.hostname.endsWith('fssai.gov.in') || parsed.hostname.endsWith('ayush.gov.in'),
+        `Unexpected official host: ${parsed.hostname}`
+      );
     }
-
-    assert.equal(OFFICIAL_COMPLAINT_PORTAL_URL, 'https://foscos.fssai.gov.in/consumergrievance/Food');
-    assert.equal(FSSAI_HELPLINE.number, '1800-11-2100');
-    assert.equal(FSSAI_HELPLINE.hoursEn, 'Operating hours: 9:00 AM to 6:00 PM');
-    assert.equal(FSSAI_HELPDESK_EMAIL, 'helpdesk-foscos@fssai.gov.in');
-    assert.deepEqual([...SUPPORTED_EVIDENCE_FORMATS], ['JPG', 'JPEG', 'PNG']);
-    assert.equal(COMPLAINT_FILING_STEPS.length, 7);
-    assert.ok(
-      COMPLAINT_FILING_STEPS[5].highlightNote?.includes('cannot be edited'),
-      'Step 6 must mention FSSAI rule that submitted complaints cannot be edited'
-    );
   });
 
-  await test('7.2 Navigation order puts Report Issue immediately after Profile with bilingual guidance', () => {
+  await test('7.2 Report Issue lives inside Profile right column without duplicate nav tab and supports EN/HI', () => {
     assert.deepEqual([...NAV_SECTION_ORDER], [
       'home',
       'scan',
       'results',
       'learn',
       'profile',
-      'report_issue',
     ]);
-    assert.equal(NAV_SECTION_ORDER[4], 'profile');
-    assert.equal(NAV_SECTION_ORDER[5], 'report_issue');
+
+    const appShellSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'layout', 'AppShell.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      !appShellSource.includes("'report_issue'"),
+      'AppShell must not contain a duplicate top-level report_issue nav item'
+    );
+
+    const profileSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src', 'components', 'profile', 'ProfileView.tsx'),
+      'utf8'
+    );
+    assert.ok(
+      profileSource.includes('lg:col-span-7') && profileSource.includes('lg:col-span-5'),
+      'ProfileView must use a two-column desktop grid that stacks on mobile'
+    );
+    assert.ok(
+      profileSource.includes('<ReportIssueView'),
+      'ProfileView must render ReportIssueView in the right-hand column'
+    );
 
     const en = getStrings('en');
     const hi = getStrings('hi');
-    assert.equal(en.nav.reportIssue, 'Report Issue');
-    assert.equal(hi.nav.reportIssue, 'समस्या रिपोर्ट');
-    assert.equal(en.reportIssue.title, 'Report a Food Issue');
+    assert.equal(en.reportIssue.title, 'Report Issue');
     assert.equal(
-      en.reportIssue.disclaimerBody,
-      "AharaLens provides educational guidance to help users understand the official complaint process. It does not represent FSSAI, verify or investigate complaints, submit complaints on your behalf, or guarantee a government response. Always check the official authority's latest instructions."
+      en.reportIssue.subtitle,
+      'Know where and how to report food safety concerns or misleading AYUSH advertisements.'
     );
-    assert.equal(en.reportIssue.whenExamples.length, 7);
-    assert.equal(en.reportIssue.groupProductItems.length, 6);
-    assert.equal(en.reportIssue.groupEvidenceItems.length, 7);
-    assert.equal(en.reportIssue.groupIncidentItems.length, 5);
+    assert.equal(en.reportIssue.fssaiTitle, 'Food Safety (FSSAI)');
+    assert.equal(en.reportIssue.ayushTitle, 'Misleading AYUSH Ads (Ayush Suraksha)');
+    assert.equal(en.reportIssue.fssaiPortalBtn, 'Visit FSSAI Portal');
+    assert.equal(en.reportIssue.ayushPortalBtn, 'Visit Ayush Suraksha');
+    assert.equal(en.reportIssue.fssaiChecklistItems.length, 9);
+    assert.equal(en.reportIssue.ayushChecklistItems.length, 7);
+    assert.equal(hi.reportIssue.fssaiChecklistItems.length, 9);
+    assert.equal(hi.reportIssue.ayushChecklistItems.length, 7);
+    assert.ok(
+      en.reportIssue.ayushDescription.includes('not for general food safety complaints'),
+      'Ayush Suraksha description must clarify it is not for general food safety complaints'
+    );
+    assert.ok(
+      en.reportIssue.disclaimerBody.includes('respective authorities'),
+      'Disclaimer must state final complaint submission and resolution are handled by respective authorities'
+    );
 
     for (const langStrings of [en.reportIssue, hi.reportIssue]) {
       const serialized = JSON.stringify(langStrings);

@@ -12,7 +12,6 @@ import { AppShell } from './components/layout/AppShell';
 import { LearnView } from './components/learn/LearnView';
 import { OnboardingView } from './components/onboarding/OnboardingView';
 import { ProfileView } from './components/profile/ProfileView';
-import { ReportIssueView } from './components/report/ReportIssueView';
 import { ResultsView } from './components/results/ResultsView';
 import { ScanView } from './components/scan/ScanView';
 import { auth, googleProvider } from './firebase';
@@ -524,10 +523,6 @@ export default function App() {
             strings={strings}
           />
         ))}
-
-      {activeSection === 'report_issue' && (
-        <ReportIssueView language={language} strings={strings} />
-      )}
     </AppShell>
   );
 }

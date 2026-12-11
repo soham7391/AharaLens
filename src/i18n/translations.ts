@@ -8,7 +8,6 @@ export interface AppStrings {
     results: string;
     learn: string;
     profile: string;
-    reportIssue: string;
   };
   home: {
     kicker: string;
@@ -274,37 +273,22 @@ export interface AppStrings {
   reportIssue: {
     title: string;
     subtitle: string;
-    whenTitle: string;
-    whenIntro: string;
-    whenExamples: string[];
-    medicalNotice: string;
-    readyTitle: string;
-    readyIntro: string;
-    checklistProgressSuffix: string;
-    groupProductTitle: string;
-    groupProductItems: string[];
-    groupEvidenceTitle: string;
-    groupEvidenceItems: string[];
-    groupIncidentTitle: string;
-    groupIncidentItems: string[];
-    readyNotAllMandatoryNote: string;
-    readyFaqFormatsNote: string;
-    readyPrivacyNote: string;
-    howTitle: string;
-    howIntro: string;
-    openOfficialPortalCta: string;
-    resourcesTitle: string;
-    resourcesSubtitle: string;
-    helplineTitle: string;
-    helpdeskEmailLabel: string;
-    helpdeskNote: string;
-    afterTitle: string;
-    afterIntro: string;
-    afterSteps: string[];
-    afterNoGuaranteeNote: string;
+    fssaiTitle: string;
+    fssaiDescription: string;
+    fssaiPortalBtn: string;
+    fssaiFaqBtn: string;
+    fssaiChecklistTitle: string;
+    fssaiChecklistItems: string[];
+    ayushTitle: string;
+    ayushDescription: string;
+    ayushPortalBtn: string;
+    ayushFaqBtn: string;
+    ayushChecklistTitle: string;
+    ayushChecklistItems: string[];
+    preserveEvidenceNote: string;
+    checklistProgressLabel: string;
     disclaimerTitle: string;
     disclaimerBody: string;
-    disclaimerSecondaryNote: string;
   };
 }
 
@@ -316,7 +300,6 @@ const EN_STRINGS: AppStrings = {
     results: 'Results',
     learn: 'Learn',
     profile: 'Profile',
-    reportIssue: 'Report Issue',
   },
   home: {
     kicker: 'AharaLens – Ayurvedic Food Ingredient Intelligence',
@@ -621,86 +604,47 @@ const EN_STRINGS: AppStrings = {
       'The local MP3 file for this concept could not be played. Read the approved educational transcript below.',
   },
   reportIssue: {
-    title: 'Report a Food Issue',
+    title: 'Report Issue',
     subtitle:
-      'Know what information to collect and where to report food safety concerns to the appropriate authorities.',
-    whenTitle: 'When should you report?',
-    whenIntro:
-      'You can report food safety or labelling concerns directly to official food authorities in situations such as the following:',
-    whenExamples: [
-      'Spoiled or contaminated packaged food.',
-      'Unusual smell, taste or visible contamination.',
-      'Damaged, leaking or tampered packaging.',
-      'Misleading food labels or undeclared ingredients.',
-      'Suspected adulteration.',
-      'Food hygiene concerns at restaurants or food premises.',
-      'Food safety issues with online food delivery.',
-    ],
-    medicalNotice:
-      'Serious symptoms after consuming food require appropriate medical attention. A complaint through the portal is not a substitute for medical care.',
-    readyTitle: 'What should you keep ready?',
-    readyIntro:
-      'Gathering product details, photos, and incident notes in advance makes filing on the official government portal smoother. You can check off items below as you prepare them.',
-    checklistProgressSuffix: 'prepared',
-    groupProductTitle: 'A. Product Details',
-    groupProductItems: [
+      'Know where and how to report food safety concerns or misleading AYUSH advertisements.',
+    fssaiTitle: 'Food Safety (FSSAI)',
+    fssaiDescription:
+      'For concerns involving packaged food, food premises, suspected adulteration, unsafe or substandard food, labelling defects, and misleading claims about food products. Register concerns, attach supporting documents or images, and track complaints through the official portal.',
+    fssaiPortalBtn: 'Visit FSSAI Portal',
+    fssaiFaqBtn: 'Official FAQ',
+    fssaiChecklistTitle: 'Food safety evidence checklist',
+    fssaiChecklistItems: [
       'Product name and brand.',
+      'FSSAI licence or registration number, if available.',
       'Batch or lot number.',
-      'Manufacturing and expiry dates, where available.',
-      'FSSAI licence or registration number.',
-      'Ingredient and allergen label.',
-      'Purchase date and place.',
+      'Manufacturing and expiry dates.',
+      'Purchase date and retailer details.',
+      'Clear photographs of the front and back packaging.',
+      'Photographs of ingredient lists, labels, damage, contamination, or suspected defects.',
+      'Purchase receipt or invoice, if available.',
+      'A clear description of the issue.',
     ],
-    groupEvidenceTitle: 'B. Supporting Evidence',
-    groupEvidenceItems: [
-      'Clear photographs of the product.',
-      'Front and back packaging images.',
-      'Close-up of the batch number and expiry date.',
-      'Photographs showing contamination, damage or defects, if applicable.',
-      'Purchase bill or receipt.',
-      'Order confirmation for online purchases.',
-      'Relevant details of the incident.',
+    ayushTitle: 'Misleading AYUSH Ads (Ayush Suraksha)',
+    ayushDescription:
+      'Specifically for objectionable or misleading advertisements relating to AYUSH medicines and products, including exaggerated health claims and unsupported cure claims. This portal is not for general food safety complaints.',
+    ayushPortalBtn: 'Visit Ayush Suraksha',
+    ayushFaqBtn: 'Official FAQ',
+    ayushChecklistTitle: 'AYUSH ad evidence checklist',
+    ayushChecklistItems: [
+      'Product or medicine name and brand.',
+      'Advertiser or company details, if available.',
+      'Advertisement URL or source.',
+      'Screenshot or photograph of the advertisement.',
+      'Date and platform where it appeared.',
+      'Exact claim considered misleading and why.',
+      'Supporting information, if available.',
     ],
-    groupIncidentTitle: 'C. Incident Details',
-    groupIncidentItems: [
-      'What happened?',
-      'When and where was it noticed?',
-      'Whether the product was opened or consumed.',
-      'Whether anyone experienced symptoms.',
-      'Relevant contact or seller details.',
-    ],
-    readyNotAllMandatoryNote:
-      'These are useful items to prepare and not all are mandatory requirements for every complaint.',
-    readyFaqFormatsNote:
-      'FSSAI official complaint guidance advises attaching product photos and purchase bills, and the portal supports JPG, JPEG, and PNG supporting documents.',
-    readyPrivacyNote:
-      'Keep your notes focused on the food incident. Avoid sharing unnecessary sensitive personal medical records anywhere.',
-    howTitle: 'How to file a complaint',
-    howIntro:
-      'Follow the official FSSAI Food Safety Connect consumer workflow below. AharaLens does not submit complaints internally, so clicking the portal button opens the official government website in a new tab.',
-    openOfficialPortalCta: 'Open Official FSSAI Complaint Portal',
-    resourcesTitle: 'Official Government Resources',
-    resourcesSubtitle:
-      'Use only official FSSAI portals, helpline numbers, and helpdesk channels to register, understand, or track food safety grievances.',
-    helplineTitle: 'FSSAI Toll-Free Helpline',
-    helpdeskEmailLabel: 'Official FoSCoS Helpdesk Email',
-    helpdeskNote: 'Use official FSSAI helpline and helpdesk channels for grievance assistance and portal queries.',
-    afterTitle: 'What happens after filing?',
-    afterIntro:
-      'According to FSSAI Food Safety Connect consumer guidance, complaints follow an official review and routing flow:',
-    afterSteps: [
-      'Your submitted concern is logged with a complaint reference number for tracking.',
-      'Complaints are reviewed and routed to the concerned Food Business Operator (FBO) and/or State Food Safety Commissioner depending on the nature of the issue.',
-      'You can check progress and updates on the portal using your reference number.',
-      'Unresolved matters follow the escalation path through Food Safety Authorities and FSSAI as described in official guidance.',
-    ],
-    afterNoGuaranteeNote:
-      'AharaLens does not control government review queues and does not guarantee any specific response time, resolution timeframe, or outcome.',
-    disclaimerTitle: 'Important Disclaimers',
+    preserveEvidenceNote:
+      'Preserve original packaging, purchase receipts, screenshots, and relevant evidence before filing.',
+    checklistProgressLabel: 'prepared',
+    disclaimerTitle: 'Guidance only',
     disclaimerBody:
-      "AharaLens provides educational guidance to help users understand the official complaint process. It does not represent FSSAI, verify or investigate complaints, submit complaints on your behalf, or guarantee a government response. Always check the official authority's latest instructions.",
-    disclaimerSecondaryNote:
-      'AharaLens does not collect or store complaint submissions or sensitive medical details on this page.',
+      'AharaLens provides complaint-filing guidance and links to official authorities only. It does not submit complaints, store complaint records, verify reported concerns as established violations, or offer legal or medical advice. Final complaint submission and resolution are handled by the respective authorities.',
   },
 };
 
@@ -712,7 +656,6 @@ const HI_STRINGS: AppStrings = {
     results: 'रिपोर्ट',
     learn: 'जानें',
     profile: 'प्रोफ़ाइल',
-    reportIssue: 'समस्या रिपोर्ट',
   },
   home: {
     kicker: 'AharaLens – आयुर्वेदिक आहार सामग्री बोध',
@@ -1017,86 +960,47 @@ const HI_STRINGS: AppStrings = {
       'इस अवधारणा की स्थानीय MP3 फ़ाइल उपलब्ध नहीं हो सकी। कृपया नीचे स्वीकृत शैक्षिक पाठ पढ़ें।',
   },
   reportIssue: {
-    title: 'खाद्य समस्या की रिपोर्ट करें',
+    title: 'समस्या रिपोर्ट',
     subtitle:
-      'जानें कि कौन-सी जानकारी एकत्र करनी है और खाद्य सुरक्षा चिंताओं की रिपोर्ट उपयुक्त अधिकारियों को कहाँ करनी है।',
-    whenTitle: 'आपको कब रिपोर्ट करनी चाहिए?',
-    whenIntro:
-      'आप निम्नलिखित जैसी स्थितियों में सीधे आधिकारिक खाद्य प्राधिकरणों को खाद्य सुरक्षा या लेबलिंग संबंधी चिंता की रिपोर्ट कर सकते हैं:',
-    whenExamples: [
-      'खराब या दूषित पैकेटबंद खाद्य पदार्थ।',
-      'असामान्य गंध, स्वाद या दिखाई देने वाली गंदगी या संदूषण।',
-      'क्षतिग्रस्त, रिसती हुई या छेड़छाड़ की गई पैकेजिंग।',
-      'भ्रामक खाद्य लेबल या अघोषित सामग्री।',
-      'संदिग्ध मिलावट।',
-      'रेस्तरां या खाद्य परिसरों में स्वच्छता संबंधी चिंताएँ।',
-      'ऑनलाइन फ़ूड डिलीवरी में खाद्य सुरक्षा समस्याएँ।',
-    ],
-    medicalNotice:
-      'भोजन करने के बाद गंभीर लक्षण दिखने पर तुरंत उचित चिकित्सा सहायता लें। पोर्टल के माध्यम से की गई शिकायत चिकित्सा देखभाल का विकल्प नहीं है।',
-    readyTitle: 'आपको क्या तैयार रखना चाहिए?',
-    readyIntro:
-      'आधिकारिक सरकारी पोर्टल पर शिकायत दर्ज करने से पहले उत्पाद विवरण, तस्वीरें और घटना नोट्स तैयार रखने से प्रक्रिया आसान हो जाती है। तैयारी करते समय आप नीचे दिए बिंदुओं पर निशान लगा सकते हैं।',
-    checklistProgressSuffix: 'तैयार',
-    groupProductTitle: 'A. उत्पाद विवरण',
-    groupProductItems: [
+      'जानें कि खाद्य सुरक्षा चिंताओं या भ्रामक आयुष विज्ञापनों की रिपोर्ट कहाँ और कैसे करें।',
+    fssaiTitle: 'खाद्य सुरक्षा (FSSAI)',
+    fssaiDescription:
+      'पैकेटबंद भोजन, खाद्य परिसर, संदिग्ध मिलावट, असुरक्षित या निम्न-स्तरीय भोजन, लेबलिंग त्रुटियों और खाद्य उत्पादों के भ्रामक दावों से जुड़ी चिंताओं के लिए। आप आधिकारिक पोर्टल पर शिकायत दर्ज कर सकते हैं, सहायक दस्तावेज़ या तस्वीरें संलग्न कर सकते हैं और शिकायत ट्रैक कर सकते हैं।',
+    fssaiPortalBtn: 'FSSAI पोर्टल खोलें',
+    fssaiFaqBtn: 'आधिकारिक FAQ',
+    fssaiChecklistTitle: 'खाद्य सुरक्षा साक्ष्य जाँच सूची',
+    fssaiChecklistItems: [
       'उत्पाद का नाम और ब्रांड।',
+      'FSSAI लाइसेंस या पंजीकरण संख्या, यदि उपलब्ध हो।',
       'बैच या लॉट संख्या।',
-      'निर्माण और समाप्ति तिथि, जहाँ उपलब्ध हो।',
-      'FSSAI लाइसेंस या पंजीकरण संख्या।',
-      'सामग्री और एलर्जी लेबल।',
-      'खरीद की तिथि और स्थान।',
+      'निर्माण और समाप्ति तिथियाँ।',
+      'खरीद की तिथि और विक्रेता विवरण।',
+      'पैकेजिंग के आगे और पीछे की स्पष्ट तस्वीरें।',
+      'सामग्री सूची, लेबल, क्षति, संदूषण या संदिग्ध दोष की तस्वीरें।',
+      'खरीद की रसीद या बिल, यदि उपलब्ध हो।',
+      'समस्या का स्पष्ट विवरण।',
     ],
-    groupEvidenceTitle: 'B. सहायक प्रमाण',
-    groupEvidenceItems: [
-      'उत्पाद की स्पष्ट तस्वीरें।',
-      'पैकेजिंग के आगे और पीछे की छवियाँ।',
-      'बैच संख्या और समाप्ति तिथि की क्लोज़-अप तस्वीर।',
-      'संदूषण, क्षति या दोष दिखाने वाली तस्वीरें, यदि लागू हो।',
-      'खरीद बिल या रसीद।',
-      'ऑनलाइन खरीद के लिए ऑर्डर पुष्टिकरण।',
-      'घटना का प्रासंगिक विवरण।',
+    ayushTitle: 'भ्रामक आयुष विज्ञापन (आयुष सुरक्षा)',
+    ayushDescription:
+      'यह पोर्टल विशेष रूप से आयुष दवाओं और उत्पादों से जुड़े आपत्तिजनक या भ्रामक विज्ञापनों के लिए है, जिनमें बढ़ा-चढ़ाकर किए गए स्वास्थ्य दावे और अपुष्ट इलाज के दावे शामिल हैं। यह सामान्य खाद्य सुरक्षा शिकायतों के लिए नहीं है।',
+    ayushPortalBtn: 'आयुष सुरक्षा खोलें',
+    ayushFaqBtn: 'आयुष सुरक्षा FAQ',
+    ayushChecklistTitle: 'आयुष विज्ञापन साक्ष्य जाँच सूची',
+    ayushChecklistItems: [
+      'उत्पाद या दवा का नाम और ब्रांड।',
+      'विज्ञापनदाता या कंपनी का विवरण, यदि उपलब्ध हो।',
+      'विज्ञापन का URL या स्रोत।',
+      'विज्ञापन का स्क्रीनशॉट या तस्वीर।',
+      'विज्ञापन दिखने की तिथि और प्लेटफ़ॉर्म।',
+      'वह सटीक दावा जिसे भ्रामक माना गया है और उसका कारण।',
+      'सहायक जानकारी, यदि उपलब्ध हो।',
     ],
-    groupIncidentTitle: 'C. घटना का विवरण',
-    groupIncidentItems: [
-      'क्या हुआ?',
-      'यह कब और कहाँ देखा गया?',
-      'क्या उत्पाद खोला गया या खाया गया था।',
-      'क्या किसी को कोई लक्षण अनुभव हुए।',
-      'प्रासंगिक संपर्क या विक्रेता विवरण।',
-    ],
-    readyNotAllMandatoryNote:
-      'ये तैयारी के लिए उपयोगी बिंदु हैं और हर शिकायत के लिए इनमें से सभी का होना अनिवार्य नहीं है।',
-    readyFaqFormatsNote:
-      'FSSAI के आधिकारिक FAQ में उत्पाद की तस्वीरें और खरीद बिल संलग्न करने की सलाह दी गई है, और पोर्टल JPG, JPEG व PNG फ़ॉर्मैट में सहायक दस्तावेज़ स्वीकार करता है।',
-    readyPrivacyNote:
-      'अपने नोट्स केवल खाद्य घटना तक सीमित रखें और अनावश्यक संवेदनशील चिकित्सा जानकारी साझा न करें।',
-    howTitle: 'शिकायत कैसे दर्ज करें',
-    howIntro:
-      'नीचे दिए गए आधिकारिक FSSAI Food Safety Connect उपभोक्ता चरणों का पालन करें। AharaLens अपने भीतर शिकायत सबमिट नहीं करता है, इसलिए पोर्टल बटन आधिकारिक सरकारी वेबसाइट को नए टैब में खोलता है।',
-    openOfficialPortalCta: 'आधिकारिक FSSAI शिकायत पोर्टल खोलें',
-    resourcesTitle: 'आधिकारिक सरकारी संसाधन',
-    resourcesSubtitle:
-      'खाद्य सुरक्षा शिकायत दर्ज करने, नियम समझने या स्थिति ट्रैक करने के लिए केवल आधिकारिक FSSAI पोर्टल, हेल्पलाइन और हेल्पडेस्क चैनलों का उपयोग करें।',
-    helplineTitle: 'FSSAI टोल-फ़्री हेल्पलाइन',
-    helpdeskEmailLabel: 'आधिकारिक FoSCoS हेल्पडेस्क ईमेल',
-    helpdeskNote: 'शिकायत सहायता और पोर्टल प्रश्नों के लिए आधिकारिक FSSAI हेल्पलाइन और हेल्पडेस्क का उपयोग करें।',
-    afterTitle: 'शिकायत दर्ज करने के बाद क्या होता है?',
-    afterIntro:
-      'FSSAI Food Safety Connect के आधिकारिक दिशानिर्देशों के अनुसार शिकायतें इस सामान्य प्रक्रिया से गुज़रती हैं:',
-    afterSteps: [
-      'आपकी दर्ज शिकायत को ट्रैकिंग के लिए एक शिकायत संदर्भ संख्या प्रदान की जाती है।',
-      'मामले की प्रकृति के अनुसार शिकायत की समीक्षा की जाती है और उसे संबंधित खाद्य व्यवसाय संचालक (FBO) या राज्य खाद्य सुरक्षा आयुक्त के पास भेजा जाता है।',
-      'आप अपनी संदर्भ संख्या का उपयोग करके पोर्टल पर प्रगति और अपडेट देख सकते हैं।',
-      'आधिकारिक दिशानिर्देशों के अनुसार अनसुलझे मामलों को खाद्य सुरक्षा प्राधिकरणों और FSSAI के स्तर पर आगे बढ़ाया जाता है।',
-    ],
-    afterNoGuaranteeNote:
-      'AharaLens सरकारी समीक्षा प्रक्रिया को नियंत्रित नहीं करता है और किसी निश्चित समाधान समय या परिणाम की गारंटी नहीं देता है।',
-    disclaimerTitle: 'महत्वपूर्ण अस्वीकरण',
+    preserveEvidenceNote:
+      'शिकायत दर्ज करने से पहले मूल पैकेजिंग, खरीद रसीद, स्क्रीनशॉट और प्रासंगिक साक्ष्य सुरक्षित रखें।',
+    checklistProgressLabel: 'तैयार',
+    disclaimerTitle: 'केवल मार्गदर्शन',
     disclaimerBody:
-      'AharaLens उपयोगकर्ताओं को आधिकारिक शिकायत प्रक्रिया समझने में मदद करने के लिए शैक्षिक मार्गदर्शन प्रदान करता है। यह FSSAI का प्रतिनिधित्व नहीं करता, शिकायतों की जाँच या सत्यापन नहीं करता, आपकी ओर से शिकायत दर्ज नहीं करता, और सरकारी प्रतिक्रिया की गारंटी नहीं देता। हमेशा संबंधित आधिकारिक प्राधिकरण के नवीनतम निर्देश देखें।',
-    disclaimerSecondaryNote:
-      'AharaLens इस पृष्ठ पर कोई शिकायत विवरण या संवेदनशील चिकित्सा जानकारी एकत्र या संग्रहीत नहीं करता है।',
+      'AharaLens केवल शिकायत दर्ज करने का मार्गदर्शन और आधिकारिक प्राधिकरणों के लिंक प्रदान करता है। यह स्वयं शिकायत दर्ज नहीं करता, शिकायत विवरण संग्रहीत नहीं करता, किसी दर्ज चिंता को प्रमाणित उल्लंघन नहीं मानता और न ही कानूनी या चिकित्सीय सलाह देता है। अंतिम शिकायत प्रविष्टि और समाधान केवल संबंधित प्राधिकरणों द्वारा ही किया जाता है।',
   },
 };
 

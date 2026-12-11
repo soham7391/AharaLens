@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Info, Loader2, LogOut, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
+import { ReportIssueView } from '../report/ReportIssueView';
 import {
   AGE_BAND_OPTIONS,
   ALLERGY_OPTIONS,
@@ -125,7 +126,7 @@ export function ProfileView({
   };
 
   return (
-    <div className="space-y-8 max-w-4xl">
+    <div className="space-y-8">
       {/* Header + Account Bar */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="space-y-2">
@@ -147,7 +148,9 @@ export function ProfileView({
         </button>
       </div>
 
-      {/* 0. Identity & Language */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-6">
+          {/* 0. Identity & Language */}
       <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F2DFEA]">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1F1219]">
@@ -496,6 +499,12 @@ export function ProfileView({
           </div>
         )}
       </section>
+        </div>
+
+        <aside className="lg:col-span-5" aria-label={strings.reportIssue.title}>
+          <ReportIssueView strings={strings} />
+        </aside>
+      </div>
     </div>
   );
 }

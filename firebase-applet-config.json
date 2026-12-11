@@ -1,12 +1,12 @@
 {
-  "projectId": "psychic-highlander-x1w5c",
-  "appId": "1:92032152738:web:567384233852b5df5f93fb",
-  "apiKey": "AIzaSyCCZ7WYRzwxSkvj5LnthehZfc53_t2hgfw",
-  "authDomain": "psychic-highlander-x1w5c.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-dravyaayurvedici-50377289-1d71-4511-a380-12498782d37e",
-  "storageBucket": "psychic-highlander-x1w5c.firebasestorage.app",
-  "messagingSenderId": "92032152738",
-  "measurementId": "",
-  "oAuthClientId": "92032152738-ikorcspkskep7u8p2r4m76895l5vr71j.apps.googleusercontent.com",
+  "projectId": "aharalens-dev",
+  "appId": "1:481858398292:web:6a2ab313ad25639b18e5c1",
+  "apiKey": "AIzaSyAyueN6md5ebknBNLzy7P8zSqE6DHBpmOc",
+  "authDomain": "aharalens-dev.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "aharalens-dev.firebasestorage.app",
+  "messagingSenderId": "481858398292",
+  "measurementId": "G-TSP9JJYZ9L",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }

@@ -1,6 +1,6 @@
 export type Language = 'en' | 'hi';
 
-export type NavSection = 'home' | 'scan' | 'results' | 'learn' | 'profile' | 'report_issue';
+export type NavSection = 'home' | 'scan' | 'results' | 'learn' | 'profile';
 
 export type AgeBand =
   | 'prefer_not_to_say'

@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai';
 import { SAMPLE_PRODUCT_PRESETS } from '../data/sampleProducts.ts';
 import type {
   EditableIngredient,
@@ -47,7 +48,110 @@ export function parseIngredientListText(rawText: string): string[] {
 }
 
 export function isExternalOcrConfigured(): boolean {
-  return Boolean(process.env.OCR_SERVICE_URL && process.env.OCR_SERVICE_URL.trim().length > 0);
+  return Boolean(
+    (process.env.OCR_SERVICE_URL && process.env.OCR_SERVICE_URL.trim().length > 0) ||
+      (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0)
+  );
+}
+
+function parseImageDataUrl(raw: string): { mimeType: string; data: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const dataUrlMatch = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+  if (dataUrlMatch) {
+    return { mimeType: dataUrlMatch[1], data: dataUrlMatch[2].replace(/\s+/g, '') };
+  }
+
+  return { mimeType: 'image/jpeg', data: trimmed.replace(/\s+/g, '') };
+}
+
+async function extractWithGeminiVision(
+  request: OcrExtractionRequest
+): Promise<OcrExtractionResponse | null> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [
+    {
+      text: [
+        'Extract only the printed text visible on these packaged food label images.',
+        'Do NOT guess, invent, or add ingredients that are not visibly printed on the label.',
+        'Keep "May contain..." or "Allergen advice..." statements as separate items in the ingredients array if printed.',
+        'Return strict JSON only in this exact schema:',
+        '{"productName":"...","rawText":"...","ingredients":["..."]}',
+      ].join('\n'),
+    },
+  ];
+
+  if (request.frontImageBase64) {
+    const parsed = parseImageDataUrl(request.frontImageBase64);
+    if (parsed) {
+      parts.push({ text: 'Front label image:' }, { inlineData: parsed });
+    }
+  }
+
+  if (request.backImageBase64) {
+    const parsed = parseImageDataUrl(request.backImageBase64);
+    if (parsed) {
+      parts.push({ text: 'Back / ingredient label image:' }, { inlineData: parsed });
+    }
+  }
+
+  if (parts.length <= 1) return null;
+
+  const model = process.env.GEMINI_OCR_MODEL?.trim() || 'gemini-2.5-flash';
+  const ai = new GoogleGenAI({ apiKey });
+
+  const response = await ai.models.generateContent({
+    model,
+    contents: [{ role: 'user', parts }],
+    config: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+    },
+  });
+
+  const text = response.text?.trim() || '';
+  if (!text) return null;
+
+  const cleanedJson = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const data = JSON.parse(cleanedJson) as {
+    productName?: string;
+    rawText?: string;
+    ingredients?: unknown[];
+  };
+
+  const rawText = typeof data.rawText === 'string' ? data.rawText.trim() : '';
+  const candidateIngredients = Array.isArray(data.ingredients)
+    ? data.ingredients.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim())
+    : [];
+  const parsed =
+    candidateIngredients.length > 0 ? candidateIngredients : parseIngredientListText(rawText);
+
+  return {
+    mode: 'live',
+    detectedProductName:
+      (typeof data.productName === 'string' && data.productName.trim()) ||
+      request.productNameHint?.trim() ||
+      'Scanned Packaged Product',
+    rawExtractedText: rawText || parsed.join(', '),
+    ingredients: parsed.map((name, idx) => ({
+      id: createIngredientId(idx, name),
+      rawText: name,
+      normalizedName: name,
+      confidence: 0.9,
+      source: 'ocr',
+    })),
+    warnings:
+      parsed.length === 0
+        ? ['Gemini Vision OCR completed, but no ingredient lines were clearly isolated. Please review or add ingredients manually.']
+        : [],
+    warningsHi:
+      parsed.length === 0
+        ? ['Gemini Vision OCR पूरा हुआ, लेकिन सामग्री स्पष्ट रूप से अलग नहीं हो सकी। कृपया सामग्री की समीक्षा करें या स्वयं जोड़ें।']
+        : [],
+  };
 }
 
 export async function extractIngredientsFromScan(
@@ -136,6 +240,18 @@ export async function extractIngredientsFromScan(
     }
   }
 
+  // 2b. Gemini Vision OCR Adapter (when GEMINI_API_KEY is configured on server)
+  let geminiOcrFailed = false;
+  if (process.env.GEMINI_API_KEY?.trim() && (request.backImageBase64 || request.frontImageBase64)) {
+    try {
+      const geminiResult = await extractWithGeminiVision(request);
+      if (geminiResult) return geminiResult;
+    } catch (error) {
+      geminiOcrFailed = true;
+      console.warn('Gemini Vision OCR failed, falling back:', error);
+    }
+  }
+
   // 3. Manual / Pasted Text Fallback
   if (request.rawTextFallback && request.rawTextFallback.trim().length > 0) {
     const parsed = parseIngredientListText(request.rawTextFallback);
@@ -161,20 +277,25 @@ export async function extractIngredientsFromScan(
     };
   }
 
-  // 4. Uploaded Image in Demo Mode (no external OCR service connected yet)
+  // 4. Uploaded Image Fallback (no external OCR service / failed Gemini OCR)
   if (request.frontImageBase64 || request.backImageBase64) {
     const demoFallbackList: EditableIngredient[] = [];
     return {
       mode: 'demo',
       detectedProductName: request.productNameHint?.trim() || 'Uploaded Food Label',
-      rawExtractedText:
-        'Development/Demo Mode: External OCR engine (OCR_SERVICE_URL) is not connected. Your label image has been attached for visual reference—please enter or paste the ingredient list below to continue.',
+      rawExtractedText: geminiOcrFailed
+        ? 'Gemini Vision OCR could not extract text from the uploaded image (check GEMINI_API_KEY, quota, or image clarity). Please enter or paste the ingredient list below to continue.'
+        : 'Development/Demo Mode: External OCR engine (OCR_SERVICE_URL / GEMINI_API_KEY) is not connected. Your label image has been attached for visual reference—please enter or paste the ingredient list below to continue.',
       ingredients: demoFallbackList,
       warnings: [
-        'External OCR service is not connected in Development/Demo Mode. Refer to your uploaded label preview and add or paste the ingredients below before confirming.',
+        geminiOcrFailed
+          ? 'Gemini Vision OCR failed to read this image. Verify GEMINI_API_KEY in .env or add/paste the ingredients below.'
+          : 'External OCR service is not connected in Development/Demo Mode. Refer to your uploaded label preview and add or paste the ingredients below before confirming.',
       ],
       warningsHi: [
-        'डेमो मोड में बाहरी OCR सेवा जुड़ी नहीं है। कृपया अपलोड किए गए लेबल को देखकर नीचे सामग्री दर्ज करें या पेस्ट करें।',
+        geminiOcrFailed
+          ? 'Gemini Vision OCR इस छवि को पढ़ नहीं सका। कृपया .env में GEMINI_API_KEY जाँचें या नीचे सामग्री स्वयं जोड़ें/पेस्ट करें।'
+          : 'डेमो मोड में बाहरी OCR सेवा जुड़ी नहीं है। कृपया अपलोड किए गए लेबल को देखकर नीचे सामग्री दर्ज करें या पेस्ट करें।',
       ],
     };
   }

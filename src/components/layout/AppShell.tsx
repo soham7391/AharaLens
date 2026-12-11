@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookOpen, Camera, FileText, Flag, Home, LogIn, LogOut, User } from 'lucide-react';
+import { BookOpen, Camera, FileText, Home, LogIn, LogOut, User } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import type { NavSection } from '../../types/ayurveda';
 
@@ -34,10 +34,9 @@ export function AppShell({
     { id: 'results', label: strings.nav.results, Icon: FileText },
     { id: 'learn', label: strings.nav.learn, Icon: BookOpen },
     { id: 'profile', label: strings.nav.profile, Icon: User },
-    { id: 'report_issue', label: strings.nav.reportIssue, Icon: Flag },
   ];
 
-  // Guests cannot access private Profile saving, but can access Landing (home), Samples (scan), Results, Learn, Report Issue
+  // Guests cannot access private Profile saving, but can access Landing (home), Samples (scan), Results, Learn
   const navItems = isGuest
     ? fullNavItems.filter((item) => item.id !== 'profile')
     : fullNavItems;
@@ -149,7 +148,7 @@ export function AppShell({
           aria-label="Mobile navigation"
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-r from-white/95 via-[#FFF6FA]/95 to-[#FCEBF4]/95 backdrop-blur-md border-t border-[#EBC7DB] pb-safe"
         >
-          <div className={`grid ${isGuest ? 'grid-cols-5' : 'grid-cols-6'} h-15 items-center`}>
+          <div className={`grid ${isGuest ? 'grid-cols-4' : 'grid-cols-5'} h-15 items-center`}>
             {navItems.map(({ id, label, Icon }) => {
               const isActive = activeSection === id;
               return (
