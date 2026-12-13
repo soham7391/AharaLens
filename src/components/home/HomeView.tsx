@@ -1,4 +1,6 @@
+import { seasonMr } from '../../i18n/reportMr';
 import { ArrowRight, BookOpen, Camera, CloudSun, Trash2 } from 'lucide-react';
+import { MonthlyLog } from './MonthlyLog';
 import { formatPersonalizedGreeting, type AppStrings } from '../../i18n/translations';
 import type {
   Language,
@@ -8,6 +10,7 @@ import type {
 } from '../../types/ayurveda';
 
 interface HomeViewProps {
+  uid?: string;
   language: Language;
   displayName?: string;
   preferredLanguage?: Language;
@@ -21,6 +24,7 @@ interface HomeViewProps {
 }
 
 export function HomeView({
+  uid,
   language,
   displayName,
   preferredLanguage,
@@ -33,11 +37,11 @@ export function HomeView({
   strings,
 }: HomeViewProps) {
   const isHi = language === 'hi';
-  const greetingText = formatPersonalizedGreeting(displayName, preferredLanguage ?? language);
+  const greetingText = formatPersonalizedGreeting(displayName, language);
 
   const formatScanDate = (iso: string) => {
     try {
-      return new Intl.DateTimeFormat(isHi ? 'hi-IN' : 'en-US', {
+      return new Intl.DateTimeFormat(language === 'mr' ? 'mr-IN' : isHi ? 'hi-IN' : 'en-US', {
         month: 'short',
         day: 'numeric',
         hour: '2-digit',
@@ -79,6 +83,17 @@ export function HomeView({
             }`}
           >
             हिन्दी
+          </button>
+          <button
+            type="button"
+            onClick={() => onLanguageChange('mr')}
+            className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-lg transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+              language === 'mr'
+                ? 'bg-white text-[#6D0B42] shadow-xs'
+                : 'text-[#634B59] hover:text-[#5A0736]'
+            }`}
+          >
+            मराठी
           </button>
         </div>
       </div>
@@ -138,10 +153,10 @@ export function HomeView({
               <>
                 <div>
                   <p className="text-[11px] font-medium text-[#FCDDEC] mb-0.5">
-                    {isHi ? 'पारंपरिक ऋतु कैलेंडर' : 'Calendar Ritu'}
+                    {language === 'mr' ? 'दिनदर्शिकेनुसार ऋतू' : isHi ? 'पारंपरिक ऋतु कैलेंडर' : 'Calendar Ritu'}
                   </p>
                   <h2 className="font-display text-xl font-semibold text-white">
-                    {isHi ? seasonalContext.rituNameHi : seasonalContext.rituName}
+                    {language !== 'en' ? seasonalContext.rituNameHi : seasonalContext.rituName}
                   </h2>
 
                   {seasonalContext.weatherUnavailable ||
@@ -152,7 +167,7 @@ export function HomeView({
                         {seasonalContext.cityRegion}
                       </p>
                       <p className="text-xs text-[#FCDDEC]">
-                        {isHi
+                        {language === 'mr' ? 'सध्याचं हवामान उपलब्ध नाही.' : isHi
                           ? 'लाइव मौसम डेटा अभी उपलब्ध नहीं है। कैलेंडर-आधारित ऋतु संदर्भ दिखाया गया है।'
                           : 'Live weather is currently unavailable. Showing calendar-based Ritu context.'}
                       </p>
@@ -170,10 +185,10 @@ export function HomeView({
                       </p>
                       <p className="text-[11px] text-[#FCDDEC]">
                         {seasonalContext.weatherSource === 'weatherapi'
-                          ? isHi
+                          ? language === 'mr' ? 'हवामान WeatherAPI' : isHi
                             ? 'मौसम स्रोत: WeatherAPI'
                             : 'Weather by WeatherAPI'
-                          : isHi
+                          : language === 'mr' ? 'हवामान Open-Meteo' : isHi
                           ? 'मौसम स्रोत: Open-Meteo'
                           : 'Weather by Open-Meteo'}
                       </p>
@@ -182,12 +197,12 @@ export function HomeView({
                 </div>
 
                 <p className="text-sm leading-relaxed text-[#FFF5FA]">
-                  {isHi ? seasonalContext.rituSummaryHi : seasonalContext.rituSummary}
+                  {language === 'mr' ? seasonMr(seasonalContext) : isHi ? seasonalContext.rituSummaryHi : seasonalContext.rituSummary}
                 </p>
               </>
             ) : (
               <p className="text-sm text-[#FFF5FA]">
-                {isHi
+                {language === 'mr' ? 'हवामान पाहत आहोत…' : isHi
                   ? 'AharaLens स्थानीय मौसम और ऋतु संदर्भ लोड हो रहा है...'
                   : 'Loading AharaLens local weather and Ritu context...'}
               </p>
@@ -227,6 +242,7 @@ export function HomeView({
       </section>
 
       {/* Recently Scanned Products */}
+      {uid && <MonthlyLog key={uid} uid={uid} language={language} recent={recentScans} onOpen={onOpenScanReport} />}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h2 className="font-display text-xl font-semibold text-[#1F1219]">

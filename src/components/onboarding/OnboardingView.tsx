@@ -182,7 +182,7 @@ export function OnboardingView({
             <span className="block text-xs font-semibold text-[#1F1219]">
               {o.preferredLanguageLabel}
             </span>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-3 gap-2.5">
               <button
                 type="button"
                 aria-pressed={preferredLanguage === 'en'}
@@ -206,6 +206,18 @@ export function OnboardingView({
                 }`}
               >
                 हिन्दी
+              </button>
+              <button
+                type="button"
+                aria-pressed={preferredLanguage === 'mr'}
+                onClick={() => handleLanguagePick('mr')}
+                className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                  preferredLanguage === 'mr'
+                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42]'
+                    : 'bg-[#FAF5F8] border-[#EBC7DB] text-[#33202B]'
+                }`}
+              >
+                मराठी
               </button>
             </div>
           </div>
@@ -259,7 +271,7 @@ export function OnboardingView({
                       : 'bg-[#FAF5F8] border-[#EBC7DB] text-[#33202B]'
                   }`}
                 >
-                  {isHi ? opt.hi : opt.en}
+                  {opt[language]}
                 </button>
               );
             })}
@@ -292,7 +304,7 @@ export function OnboardingView({
                       : 'bg-[#FAF5F8] border-[#EBC7DB] text-[#33202B]'
                   }`}
                 >
-                  <span className="truncate">{isHi ? opt.hi : opt.en}</span>
+                  <span className="truncate">{opt[language]}</span>
                   {active && <Check className="w-3.5 h-3.5 shrink-0" />}
                 </button>
               );
@@ -358,7 +370,7 @@ export function OnboardingView({
                       : 'bg-[#FAF5F8] border-[#EBC7DB] text-[#33202B]'
                   }`}
                 >
-                  <span>{isHi ? opt.hi : opt.en}</span>
+                  <span>{opt[language]}</span>
                   {active && <Check className="w-3.5 h-3.5 shrink-0" />}
                 </button>
               );
@@ -388,7 +400,7 @@ export function OnboardingView({
                       : 'bg-[#FAF5F8] border-[#EBC7DB] text-[#33202B]'
                   }`}
                 >
-                  {isHi ? opt.hi : opt.en}
+                  {opt[language]}
                 </button>
               );
             })}

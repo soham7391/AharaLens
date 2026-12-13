@@ -10,6 +10,7 @@ import { HomeView } from './components/home/HomeView';
 import { LandingView } from './components/landing/LandingView';
 import { AppShell } from './components/layout/AppShell';
 import { LearnView } from './components/learn/LearnView';
+import { Ahara } from './assistant/Ahara';
 import { OnboardingView } from './components/onboarding/OnboardingView';
 import { ProfileView } from './components/profile/ProfileView';
 import { ResultsView } from './components/results/ResultsView';
@@ -49,29 +50,29 @@ function mapFirebaseAuthError(error: unknown, lang: Language): string {
   switch (code) {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
-      return isHi
+      return lang === 'mr' ? 'साइन इन विंडो बंद झाली.' : isHi
         ? 'Google साइन-इन विंडो पूरी होने से पहले बंद कर दी गई। जब चाहें पुनः प्रयास करें।'
         : 'Google sign-in popup was closed before completion. Please try again when ready.';
     case 'auth/popup-blocked':
-      return isHi
+      return lang === 'mr' ? 'ब्राउझरने साइन इन विंडो रोखली.' : isHi
         ? 'ब्राउज़र ने साइन-इन पॉपअप को रोक दिया। कृपया इस साइट के लिए पॉपअप की अनुमति दें।'
         : 'Your browser blocked the sign-in popup. Please allow popups for this site and retry.';
     case 'auth/unauthorized-domain':
-      return isHi
+      return lang === 'mr' ? 'या डोमेनला साइन इनची परवानगी नाही.' : isHi
         ? 'यह डोमेन अभी Firebase Authentication में अधिकृत नहीं है। कृपया प्रोजेक्ट के अधिकृत डोमेन जाँचें।'
         : 'This domain is not yet listed under Firebase Authentication authorized domains.';
     case 'auth/network-request-failed':
-      return isHi
+      return lang === 'mr' ? 'नेटवर्क तपासा.' : isHi
         ? 'नेटवर्क त्रुटि के कारण साइन-इन नहीं हो सका। इंटरनेट कनेक्शन जाँचें।'
         : 'Network error during Google sign-in. Please check your connection and try again.';
     case 'auth/operation-not-allowed':
-      return isHi
+      return lang === 'mr' ? 'Google साइन इन उपलब्ध नाही.' : isHi
         ? 'इस Firebase प्रोजेक्ट में Google साइन-इन प्रदाता सक्षम नहीं है।'
         : 'Google sign-in provider is not enabled in the Firebase Authentication console.';
     default:
       return error instanceof Error
         ? error.message
-        : isHi
+        : lang === 'mr' ? 'साइन इन करता आलं नाही.' : isHi
         ? 'Google साइन-इन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।'
         : 'Unable to complete Google sign-in. Please try again.';
   }
@@ -82,7 +83,7 @@ export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem('dravya_language');
-      return saved === 'hi' ? 'hi' : 'en';
+      return saved === 'mr' || saved === 'hi' ? saved : 'en';
     } catch {
       return 'en';
     }
@@ -111,7 +112,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = language;
     document.title =
-      language === 'hi'
+      language === 'mr' ? 'AharaLens – आहार आणि आयुर्वेद' : language === 'hi'
         ? 'AharaLens – आयुर्वेदिक आहार सामग्री बोध'
         : 'AharaLens – Ayurvedic Food Ingredient Intelligence';
     try {
@@ -121,15 +122,17 @@ export default function App() {
     }
   }, [language]);
 
+  const [chatConfigured, setChatConfigured] = useState(false);
   const loadPublicData = useCallback(async () => {
     try {
       setLoadError(null);
-      const [, samplesRes, conceptsRes, defaultWx] = await Promise.all([
+      const [capabilities, samplesRes, conceptsRes, defaultWx] = await Promise.all([
         api.getCapabilities(),
         api.getSamples(),
         api.getConcepts(),
         api.getWeather('Mumbai, Maharashtra, India'),
       ]);
+      setChatConfigured(!!capabilities.chatConfigured);
       setSamples(samplesRes.samples);
       setConcepts(conceptsRes.concepts);
       setSeasonalContext((prev) => prev ?? defaultWx);
@@ -269,9 +272,10 @@ export default function App() {
     if (!firebaseUser) return;
     try {
       const report = await fetchUserScanById(firebaseUser.uid, scanId);
+      if (auth.currentUser?.uid !== firebaseUser.uid) return;
       if (!report) {
         setLoadError(
-          language === 'hi' ? 'चयनित स्कैन रिपोर्ट नहीं मिली।' : 'Selected scan report was not found.'
+          language === 'mr' ? 'अहवाल सापडला नाही.' : language === 'hi' ? 'चयनित स्कैन रिपोर्ट नहीं मिली।' : 'Selected scan report was not found.'
         );
         return;
       }
@@ -376,7 +380,7 @@ export default function App() {
         <div className="min-h-[55vh] flex flex-col items-center justify-center gap-3 text-center">
           <Loader2 className="w-7 h-7 animate-spin text-[#830E50]" />
           <p className="text-sm font-medium text-[#4A3542]">
-            {language === 'hi'
+            {language === 'mr' ? 'थोडं थांबा…' : language === 'hi'
               ? 'AharaLens सत्र और प्रोफ़ाइल लोड हो रही है...'
               : 'Loading your AharaLens session...'}
           </p>
@@ -428,7 +432,7 @@ export default function App() {
             onClick={() => void loadPublicData()}
             className="underline font-semibold whitespace-nowrap cursor-pointer"
           >
-            {language === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
+            {language === 'mr' ? 'पुन्हा प्रयत्न करा' : language === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
           </button>
         </div>
       )}
@@ -441,6 +445,10 @@ export default function App() {
           {authError}
         </div>
       )}
+
+      <Ahara seasonalContext={seasonalContext} chatConfigured={chatConfigured} key={JSON.stringify([firebaseUser?.uid, language, activeReport?.id, profile?.updatedAt])}
+        section={activeSection} language={language} report={activeReport} recent={recentScans}
+        profile={profile} concepts={concepts} openReport={handleOpenScanReport} navigate={handleNavigate}/>
 
       {activeSection === 'home' &&
         (isGuest ? (
@@ -458,6 +466,7 @@ export default function App() {
           />
         ) : (
           <HomeView
+            uid={firebaseUser?.uid}
             language={language}
             displayName={profile?.displayName}
             preferredLanguage={profile?.preferredLanguage ?? language}

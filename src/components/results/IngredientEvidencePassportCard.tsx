@@ -24,6 +24,11 @@ import {
   validateSafeHttpUrl,
 } from '../../utils/evidencePassport';
 
+import { IndianVoiceButton } from '../common/IndianVoiceButton';
+import { studyScope, researchFor, singleFoodId } from '../../data/ingredientResearch';
+import { explainLabel } from '../../data/labelExplanations';
+import { nighantuUrl, readingFor } from '../../data/classicalReadings';
+
 interface IngredientEvidencePassportCardProps {
   insight: AyurParamIngredientInsight;
   language: Language;
@@ -79,22 +84,23 @@ function formatTriState(flag: TriStateFlag, strings: AppStrings): string {
 
 function formatIngredientCategory(
   category: AyurParamIngredientInsight['ingredient']['category'],
-  isHi: boolean
+  language: Language
 ): string {
+  const isHi = language === 'hi';
   switch (category) {
     case 'botanical_spice':
-      return isHi ? 'वनस्पति / मसाला' : 'Botanical / Spice';
+      return language === 'mr' ? 'वनस्पती किंवा मसाला' : isHi ? 'वनस्पति / मसाला' : 'Botanical / Spice';
     case 'whole_food':
-      return isHi ? 'साबुत खाद्य सामग्री' : 'Whole food ingredient';
+      return language === 'mr' ? 'अन्नघटक' : isHi ? 'साबुत खाद्य सामग्री' : 'Whole food ingredient';
     case 'sweetener_fat':
-      return isHi ? 'मीठापन / वसा / नमक' : 'Sweetener / Fat / Salt';
+      return language === 'mr' ? 'गोडवा, चरबी किंवा मीठ' : isHi ? 'मीठापन / वसा / नमक' : 'Sweetener / Fat / Salt';
     case 'modern_additive':
-      return isHi ? 'आधुनिक खाद्य योजक' : 'Modern food additive';
+      return language === 'mr' ? 'अतिरिक्त घटक' : isHi ? 'आधुनिक खाद्य योजक' : 'Modern food additive';
     case 'cross_contact_notice':
-      return isHi ? 'क्रॉस-कॉन्टैक्ट चेतावनी' : 'Cross-contact allergen notice';
+      return language === 'mr' ? 'संपर्कामुळे अ‍ॅलर्जीची शक्यता' : isHi ? 'क्रॉस-कॉन्टैक्ट चेतावनी' : 'Cross-contact allergen notice';
     case 'unrecognized':
     default:
-      return isHi ? 'अज्ञात प्रविष्टि' : 'Unrecognized entry';
+      return language === 'mr' ? 'अनोळखी घटक' : isHi ? 'अज्ञात प्रविष्टि' : 'Unrecognized entry';
   }
 }
 
@@ -108,6 +114,9 @@ export function IngredientEvidencePassportCard({
   const [openSources, setOpenSources] = useState<Partial<Record<DravyagunaPropertyKey, boolean>>>({});
 
   const propertyMap = derivePropertyEvidenceMap(insight);
+  const notes = explainLabel(insight.ingredient.rawInput, language);
+  const study = notes.length ? undefined : researchFor(insight.ingredient);
+  const reading = readingFor(singleFoodId(insight.ingredient) ?? null);
   const metadataVerification = deriveMetadataVerification(insight);
   const displayName = isHi ? insight.ingredient.displayNameHi : insight.ingredient.displayName;
   const sanskritValue = isHi
@@ -189,6 +198,18 @@ export function IngredientEvidencePassportCard({
         </button>
       </div>
 
+      {notes.length > 0 && <section className="rounded-xl bg-[#FAF5F8] p-4 space-y-3 text-sm leading-relaxed text-[#33202B]">
+        <h4 className="font-semibold text-[#6D0B42]">{language === 'mr' ? 'पाकिटावरील मजकुराचा अर्थ' : isHi ? 'आसान शब्दों में' : 'What this label means'}</h4>
+        {notes.map(note => <p key={note.text}>{note.text}</p>)}
+        <div className="flex flex-wrap gap-3 items-center">
+          <IndianVoiceButton language={language} text={notes.map(n => n.text).join(' ')} />
+          {[...new Map(notes.map(n => [n.url, n])).values()].map(note =>
+            <a key={note.url} href={note.url} target="_blank" rel="noreferrer" className="text-xs underline text-[#830E50]">
+              {note.source} · {language === 'mr' ? 'स्रोत' : isHi ? 'स्रोत' : 'Source'} ↗
+            </a>)}
+        </div>
+      </section>}
+
       {/* Independent Per-Property Status Overview (always visible) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {DRAVYAGUNA_PROPERTY_KEYS.map((key) => {
@@ -225,9 +246,46 @@ export function IngredientEvidencePassportCard({
         })}
       </div>
 
-      {/* Expandable Evidence Passport Body */}
+          {study && (
+            <section className="rounded-xl bg-white border border-[#EADCE5] p-4 space-y-3 text-sm text-[#33202B]">
+              <div className="flex flex-wrap gap-2 justify-between items-baseline">
+                <h4 className="font-semibold text-[#6D0B42]">{language === 'mr' ? 'आधुनिक संशोधन' : isHi ? 'आधुनिक शोध' : 'Modern research'} · {study.year}</h4>
+                <a className="text-xs underline" href={study.plantUrl} target="_blank" rel="noreferrer">
+                  {language === 'mr' ? 'वनस्पतीचं कुल' : isHi ? 'वनस्पति कुल' : 'Plant family'} · {study.family} ↗
+                </a>
+              </div>
+              <p className="text-xs font-semibold">{studyScope(study.pmid, language)}</p>
+              <p className="leading-relaxed">{study.summary[language]}</p>
+              <div className="rounded-lg bg-[#FAF5F8] p-3">
+                <h5 className="font-semibold mb-1">{language === 'mr' ? 'या उत्पादनासाठी याचा काय अर्थ आहे?' : isHi ? 'इस पैकेट के बारे में क्या पता चलता है?' : 'What does this tell us about the packet?'}</h5>
+                <p>{study.limitation[language]}</p>
+              </div>
+              <div className="flex flex-wrap gap-3 items-center justify-between">
+                <a className="text-xs font-semibold text-[#830E50] underline" target="_blank" rel="noreferrer"
+                  href={`https://pubmed.ncbi.nlm.nih.gov/${study.pmid}/`}>
+                  {language === 'mr' ? 'PubMed वर वाचा' : isHi ? 'मूल शोध पढ़ें' : 'Read on PubMed'} · {study.pmid} ↗
+                </a>
+                <IndianVoiceButton language={language} text={studyScope(study.pmid, language) + '. ' + study.summary[language] + ' ' + study.limitation[language]} />
+              </div>
+              <p className="text-xs text-[#634B59]">{language === 'mr' ? 'निवडक संशोधनाचा सारांश. तज्ज्ञांची पडताळणी बाकी आहे.' : isHi ? 'चुने हुए शोध का सार। विशेषज्ञ समीक्षा बाकी है।' : 'Selected research summary · Expert review pending'}</p>
+            </section>
+          )}
       {passportOpen && (
         <div className="space-y-5 pt-2 border-t border-[#F2DFEA]">
+          {reading && <section className="rounded-xl border border-[#EADCE5] bg-white p-4 space-y-2 text-sm">
+            <h4 className="text-[#6D0B42] font-semibold">{language === 'mr' ? 'ग्रंथात काय म्हटलं आहे?' : isHi ? 'शास्त्रीय पाठ का अर्थ' : 'Reading the classical text'} · {reading.term}</h4>
+            <p>{reading[language]}</p>
+            <p className="text-xs">{language === 'mr' ? 'सोप्या भाषेत अर्थ' : isHi ? 'सरल भावार्थ · विशेषज्ञ जाँच बाकी है' : 'Plain-language interpretation · Expert review pending'}</p>
+            <div className="flex flex-wrap gap-3 justify-between items-center">
+              <a className="underline text-[#830E50]" href={nighantuUrl} target="_blank" rel="noreferrer">
+                {language === 'mr' ? 'भावप्रकाश निघंटू · संदर्भ' : isHi ? 'भावप्रकाश निघण्टु · वर्ग और श्लोक' : 'Bhavaprakasha Nighantu · Section and verse'} {reading.location} ↗
+              </a>
+              <IndianVoiceButton language={language} text={(language === 'mr' ? 'तज्ज्ञांची पडताळणी बाकी आहे. ' : isHi ? 'विशेषज्ञ जाँच बाकी है। ' : 'Expert review pending. ') + reading[language]} />
+            </div>
+          </section>}
+          {!study && !notes.length && !insight.ingredient.isCrossContactStatement && (
+            <p className="text-xs text-[#634B59]">{language === 'mr' ? 'संशोधनाचा सारांश उपलब्ध नाही.' : isHi ? 'इस सामग्री के लिए अभी आधुनिक शोध का सार उपलब्ध नहीं है।' : 'No modern research summary is available for this entry yet.'}</p>
+          )}
           {/* Section A & B: Product-Label Facts vs Modern Nutrition Indicators */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="rounded-xl bg-white border border-[#EADCE5] p-4 space-y-2">
@@ -245,7 +303,7 @@ export function IngredientEvidencePassportCard({
                 <div className="flex justify-between gap-3">
                   <dt className="text-[#634B59]">{strings.results.labelCategory}</dt>
                   <dd className="font-medium text-[#1F1219] text-right">
-                    {formatIngredientCategory(insight.ingredient.category, isHi)}
+                    {formatIngredientCategory(insight.ingredient.category, language)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
@@ -529,6 +587,13 @@ export function IngredientEvidencePassportCard({
                   <p className="text-[11px] text-[#634B59] font-mono-tabular">
                     [{claim.verificationStatus} · evidence: {claim.evidenceIds.join(', ')}]
                   </p>
+                  {(!isHi || claim.claimTextHi) && <IndianVoiceButton
+                    language={language} text={[
+                      insight.evidenceStatus === 'demo-unverified' && (language === 'mr' ? 'या संदर्भाची पडताळणी झालेली नाही.' : isHi ? 'यह संदर्भ अभी सत्यापित नहीं है।' : 'This reference is unverified.'),
+                      strings.results.classicalNotClinicalNote,
+                      isHi ? claim.claimTextHi : claim.claimText,
+                    ].filter(Boolean).join(' ')}
+                  />}
                 </div>
               ))}
             </div>

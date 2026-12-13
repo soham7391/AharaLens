@@ -11,6 +11,9 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx server/tests/runTests.ts",
+    "evaluate": "tsx server/scripts/evaluate.ts",
+    "evaluate:local": "node server/scripts/localAyurParam.mjs evaluate",
+    "dev:ayurparam": "node server/scripts/localAyurParam.mjs dev",
     "check:integrations": "tsx server/scripts/checkIntegrations.ts"
   },
   "dependencies": {
@@ -21,6 +24,7 @@
     "dotenv": "^17.2.3",
     "eslint": "^10.16.0",
     "express": "^4.21.2",
+    "fast-xml-parser": "^5.12.1",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "lucide-react": "^0.546.0",

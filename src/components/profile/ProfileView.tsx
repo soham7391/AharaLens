@@ -1,6 +1,9 @@
+import { useLessonVoice } from '../../utils/useLessonVoice';
+import { IndianVoiceButton } from '../common/IndianVoiceButton';
 import { useEffect, useState } from 'react';
 import { Check, Info, Loader2, LogOut, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
 import { ReportIssueView } from '../report/ReportIssueView';
+import { PrakritiAssessment } from './PrakritiAssessment';
 import {
   AGE_BAND_OPTIONS,
   ALLERGY_OPTIONS,
@@ -38,7 +41,14 @@ export function ProfileView({
   const isHi = language === 'hi';
 
   const [displayName, setDisplayName] = useState(profile.displayName);
-  const [preferredLanguage, setPreferredLanguage] = useState<Language>(profile.preferredLanguage);
+  const [voiceLanguage, setVoiceLanguage] = useState<Language>(language);
+  const voices = { en: useLessonVoice('en'), hi: useLessonVoice('hi'), mr: useLessonVoice('mr') };
+  const languages = ['en', 'hi', 'mr'] as const;
+  const names = { en: 'English', hi: 'हिन्दी', mr: 'मराठी' };
+  const { selectedVoice, voiceId, rate, setRate } = voices[voiceLanguage];
+  const unavailable = language === 'mr' ? 'आवाज उपलब्ध नाही' : isHi ? 'आवाज़ उपलब्ध नहीं है' : 'No voice available';
+  useEffect(() => setVoiceLanguage(language), [language]);
+
   const [declaredAllergies, setDeclaredAllergies] = useState<string[]>(profile.declaredAllergies);
   const [customAllergies, setCustomAllergies] = useState<string[]>(profile.customAllergies);
   const [customAllergyInput, setCustomAllergyInput] = useState('');
@@ -57,7 +67,6 @@ export function ProfileView({
 
   useEffect(() => {
     setDisplayName(profile.displayName);
-    setPreferredLanguage(profile.preferredLanguage);
     setDeclaredAllergies(profile.declaredAllergies);
     setCustomAllergies(profile.customAllergies);
     setDietaryPreferences(profile.dietaryPreferences);
@@ -98,7 +107,7 @@ export function ProfileView({
     try {
       await onSaveProfile({
         displayName: trimmedName,
-        preferredLanguage,
+        preferredLanguage: language,
         declaredAllergies,
         customAllergies,
         dietaryPreferences,
@@ -164,7 +173,7 @@ export function ProfileView({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="w-full">
           <div className="space-y-1.5">
             <label htmlFor="profile-display-name" className="block text-xs font-semibold text-[#1F1219]">
               {strings.profile.displayNameTitle}
@@ -182,44 +191,6 @@ export function ProfileView({
               placeholder={strings.profile.displayNamePlaceholder}
               className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
-          </div>
-
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#1F1219]">
-              {strings.profile.preferredLanguageTitle}
-            </span>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                aria-pressed={preferredLanguage === 'en'}
-                onClick={() => {
-                  setSavedNotice(false);
-                  setPreferredLanguage('en');
-                }}
-                className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
-                  preferredLanguage === 'en'
-                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
-                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B]'
-                }`}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                aria-pressed={preferredLanguage === 'hi'}
-                onClick={() => {
-                  setSavedNotice(false);
-                  setPreferredLanguage('hi');
-                }}
-                className={`min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
-                  preferredLanguage === 'hi'
-                    ? 'bg-gradient-to-r from-[#FCEBF4] via-[#F7D7EA] to-white border-[#A21464] text-[#6D0B42] shadow-xs'
-                    : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B]'
-                }`}
-              >
-                हिन्दी
-              </button>
-            </div>
           </div>
         </div>
       </section>
@@ -246,7 +217,7 @@ export function ProfileView({
                     : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                 }`}
               >
-                <span className="truncate">{isHi ? opt.hi : opt.en}</span>
+                <span className="truncate">{opt[language]}</span>
                 {active && <Check className="w-3.5 h-3.5 shrink-0" />}
               </button>
             );
@@ -318,7 +289,7 @@ export function ProfileView({
                     : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                 }`}
               >
-                <span>{isHi ? opt.hi : opt.en}</span>
+                <span>{opt[language]}</span>
                 {active && <Check className="w-3.5 h-3.5 shrink-0" />}
               </button>
             );
@@ -385,7 +356,7 @@ export function ProfileView({
                       : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                   }`}
                 >
-                  {isHi ? opt.hi : opt.en}
+                  {opt[language]}
                 </button>
               );
             })}
@@ -393,7 +364,52 @@ export function ProfileView({
         </section>
       </div>
 
+      <section className="rounded-2xl border border-[#EBC7DB] bg-[#FAF5F8] p-4 text-sm text-[#4A3542] space-y-3">
+          <h2 className="font-semibold text-[#6D0B42]">{language === 'mr' ? 'आवाज आणि गती' : isHi ? 'आवाज़ और गति' : 'Voice and speed'}</h2>
+          <p className="text-xs">{language === 'mr' ? 'प्रत्येक भाषेसाठी आवाज आणि गती आपोआप जतन होते. वाचनासाठी मुख्यपृष्ठावर निवडलेल्या भाषेचा आवाज वापरला जातो.'
+            : isHi ? 'हर भाषा की आवाज़ और गति अपने आप सहेजी जाती है। पढ़ने के लिए होम पर चुनी गई भाषा की आवाज़ इस्तेमाल होती है।'
+            : 'Voice and speed are saved for each language on this device. Reading follows the language you choose on Home.'}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 min-w-0 flex-1 text-xs">
+              {language === 'mr' ? 'आवाज' : isHi ? 'आवाज़' : 'Voice'}
+              <select className="w-full rounded-lg border border-[#EBC7DB] bg-white p-2 text-sm"
+                value={voiceLanguage + ':' + voiceId}
+                onChange={e => {
+                  const value = e.target.value;
+                  const code = languages.find(lang => value.startsWith(lang + ':'));
+                  if (!code) return;
+                  setVoiceLanguage(code);
+                  voices[code].setVoiceId(value.slice(code.length + 1));
+                }}>
+                {languages.map(code => {
+                  const group = voices[code];
+                  const automatic = language === 'mr' ? 'आपोआप' : isHi ? 'अपने आप' : 'Automatic';
+                  return <optgroup key={code} label={names[code]}>
+                    <option value={code + ':'} disabled={!group.options.length}>
+                      {names[code]} · {group.automatic ? automatic + ' · ' + group.automatic.name : unavailable}
+                    </option>
+                    {group.options.map(v => <option key={v.voiceURI} value={code + ':' + v.voiceURI}>
+                      {v.name} · {v.localService ? (language === 'mr' ? 'स्थानिक' : isHi ? 'डिवाइस' : 'Device') : (language === 'mr' ? 'ऑनलाइन' : isHi ? 'ऑनलाइन' : 'Online')}
+                    </option>)}
+                  </optgroup>;
+                })}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs">
+              {language === 'mr' ? 'गती' : isHi ? 'गति' : 'Speed'}
+              <select className="rounded-lg border border-[#EBC7DB] bg-white p-2 text-sm" value={rate} onChange={e => setRate(Number(e.target.value))}>
+                {[0.9, 1, 1.1, 1.2].map(r => <option key={r} value={r}>{r}×</option>)}
+              </select>
+            </label>
+          </div>
+          {languages.some(code => voices[code].options.some(v => !v.localService)) && <p className="text-xs">{language === 'mr' ? 'ही निवड संपूर्ण अ‍ॅपसाठी आहे. ऑनलाइन आवाजासाठी मजकूर सेवेकडे जातो. वैयक्तिक निकाल वाचण्यापूर्वी परवानगी घेतली जाते.' : isHi
+            ? 'यह पसंद पूरे ऐप पर लागू है। ऑनलाइन आवाज़ पाठ को आवाज़ सेवा के पास भेजती है। निजी नतीजों के लिए पहले अनुमति माँगी जाएगी।'
+            : 'Voice and speed apply across the app. Online voices send text to the speech provider. We ask before reading personal results online.'}</p>}
+          <IndianVoiceButton conceptId="rasa" selectedVoice={selectedVoice} rate={rate} language={voiceLanguage} preview />
+        </section>
+
       {/* 4. Previously Assessed Prakriti (Optional, Non-Diagnostic) */}
+      {ageBand !== 'under_18' && <PrakritiAssessment language={language} />}
       <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
         <div className="space-y-1.5">
           <h2 className="text-base font-semibold text-[#1F1219]">{strings.profile.prakritiTitle}</h2>
@@ -421,7 +437,7 @@ export function ProfileView({
                     : 'bg-gradient-to-br from-[#FAF5F8] to-white border-[#EBC7DB] text-[#33202B] hover:border-[#A21464]/50'
                 }`}
               >
-                {isHi ? opt.hi : opt.en}
+                {opt[language]}
               </button>
             );
           })}

@@ -29,18 +29,18 @@ export function AnalysisSummarySection({
 
   const ocrModeLabel =
     overview.ocrModeUsed === 'live'
-      ? isHi
+      ? language === 'mr' ? 'फोटोमधील मजकूर' : isHi
         ? 'लाइव OCR'
         : 'Live OCR'
       : overview.ocrModeUsed === 'sample'
-      ? isHi
+      ? language === 'mr' ? 'नमुना' : isHi
         ? 'सैंपल लेबल'
         : 'Sample label'
       : overview.ocrModeUsed === 'manual'
-      ? isHi
+      ? language === 'mr' ? 'हाताने भरलेली नोंद' : isHi
         ? 'मैनुअल प्रविष्टि'
         : 'Manual entry'
-      : isHi
+      : language === 'mr' ? 'नमुना किंवा तपासलेला मजकूर' : isHi
       ? 'डेमो / पुष्ट सूची'
       : 'Demo / user-confirmed OCR';
 
@@ -68,7 +68,7 @@ export function AnalysisSummarySection({
           </p>
           {overview.crossContactNoticeCount > 0 && (
             <p className="text-[11px] text-[#634B59]">
-              {isHi
+              {language === 'mr' ? `${overview.crossContactNoticeCount} संपर्काच्या सूचना स्वतंत्रपणे तपासल्या` : isHi
                 ? `${overview.crossContactNoticeCount} क्रॉस-कॉन्टैक्ट सूचना अलग से जाँची गई`
                 : `${overview.crossContactNoticeCount} cross-contact statement(s) parsed separately`}
             </p>
@@ -98,7 +98,7 @@ export function AnalysisSummarySection({
             {unverifiedOrUnknownTotal}
           </p>
           <p className="text-[11px] text-[#634B59]">
-            {isHi
+            {language === 'mr' ? `पडताळणी बाकी ${overview.demoUnverifiedIngredientCount} · संदर्भ नाही ${overview.unknownOrNoReferenceCount}` : isHi
               ? `डेमो/असत्यापित: ${overview.demoUnverifiedIngredientCount} · अज्ञात/संदर्भ नहीं: ${overview.unknownOrNoReferenceCount}`
               : `Demo-unverified: ${overview.demoUnverifiedIngredientCount} · No ref/unknown: ${overview.unknownOrNoReferenceCount}`}
           </p>

@@ -421,6 +421,11 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
     category: 'whole_food',
   },
   // Whole foods & non-classical culinary items
+  // Match standalone staples only, so e.g. rice syrup isn't classified as plain rice.
+  { canonicalId:null, patterns:[/^rice$/i], displayName:'Rice', displayNameHi:'चावल', category:'whole_food' },
+  { canonicalId:null, patterns:[/^moong dal$/i], displayName:'Moong dal', displayNameHi:'मूंग दाल', category:'whole_food' },
+  { canonicalId:null, patterns:[/^chickpeas$/i], displayName:'Chickpeas', displayNameHi:'चना', category:'whole_food' },
+  { canonicalId:null, patterns:[/^cucumber$/i], displayName:'Cucumber', displayNameHi:'खीरा', category:'whole_food' },
   {
     canonicalId: null,
     patterns: [/\boats\b/i, /\brolled\s*oats\b/i, /\boat\s*milk\b/i, /\bavena\b/i],
@@ -640,6 +645,13 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
     },
   },
 ];
+
+// Public display terms only. Conversation matching never edits the scanner rules.
+export const ingredientVocabulary = [...new Set(INGREDIENT_SYNONYMS.flatMap(entry =>
+  [entry.displayName, entry.displayNameHi, entry.sanskritName ?? '']
+    .flatMap(name => name.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [])
+    .filter(word => word.length >= 5 && !/^(processing|agent|ingredient|common|source|derivative|modern|industrial|based|refined|edible|plant|vegetable)$/.test(word))
+))];
 
 const CROSS_CONTACT_REGEX =
   /\b(may\s+contain|traces\s+of|processed\s+in\s+a\s+facility|manufactured\s+(?:in|on)\s+(?:a\s+facility|shared\s+equipment)|cross[- ]contact|allergen\s+advice)\b/i;

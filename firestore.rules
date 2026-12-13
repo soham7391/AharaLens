@@ -72,7 +72,7 @@ service cloud.firestore {
         && data.email is string
         && data.email.size() >= 3
         && data.email.size() <= 254
-        && data.preferredLanguage in ['en', 'hi']
+        && data.preferredLanguage in ['en', 'hi', 'mr']
         && data.onboardingCompleted is bool
         && data.ageBand in ['prefer_not_to_say', 'under_18', '18_30', '31_45', '46_60', '60_plus']
         && isBoundedStringList(data.declaredAllergies, 40, 80)

@@ -24,3 +24,4 @@ checkpoints
 *.h5
 .DS_Store
 Thumbs.db
+.local-ayurparam/

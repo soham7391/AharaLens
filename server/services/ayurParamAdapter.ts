@@ -15,7 +15,7 @@ export interface RawCandidateClaim {
 }
 
 export interface AyurParamRawOutput {
-  inferenceMode: 'live-ayurparam' | 'demo-ayurparam-adapter';
+  inferenceMode: 'live-ayurparam' | 'demo-ayurparam-adapter' | 'no-retrieved-record';
   modelId: string;
   candidateProperties: DravyagunaProperties | null;
   candidateClaims: RawCandidateClaim[];
@@ -223,8 +223,23 @@ async function callExternalAyurParamServer(
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
-  const body =
-    format === 'custom'
+  const local = format === 'llama-completion';
+  const body = local && classicalRecord
+    ? JSON.stringify({
+        prompt: [
+          '<context> ' + classicalRecord.displayName + ' (' + classicalRecord.sanskritName + ')',
+          'A. ' + (language === 'hi' ? classicalRecord.educationalSummaryHi : classicalRecord.educationalSummary),
+          'B. ' + (language === 'hi' ? classicalRecord.culinaryRoleNoteHi : classicalRecord.culinaryRoleNote),
+          'C. Neither passage is relevant.',
+          '<user> ' + (language === 'hi'
+            ? 'इस सामग्री के पारंपरिक खाद्य उपयोग को सबसे अच्छी तरह कौन सा अंश समझाता है? केवल A, B या C चुनें।'
+            : 'Which passage best explains the traditional food use of this ingredient? Select only A, B or C.'),
+          '<assistant>',
+        ].join('\n'),
+        grammar: 'root ::= [ABC]',
+        n_predict: 1, temperature: 0, stream: false, cache_prompt: true,
+      })
+    : format === 'custom'
       ? JSON.stringify({
           model: status.modelName,
           ingredient: ingredient.displayName,
@@ -283,6 +298,24 @@ async function callExternalAyurParamServer(
     );
   }
 
+  if (local && classicalRecord) {
+    const choice = typeof payload.content === 'string' ? payload.content.trim() : '';
+    if (!['A', 'B', 'C'].includes(choice)) {
+      throw new AyurParamServiceError('Invalid local passage selection.', 502, 'INVALID_RESPONSE');
+    }
+    const culinary = choice === 'B';
+    return {
+      inferenceMode: 'live-ayurparam',
+      modelId: status.modelName,
+      candidateProperties: classicalRecord.properties,
+      candidateClaims: choice === 'C' ? [] : [{
+        claimText: culinary ? classicalRecord.culinaryRoleNote : classicalRecord.educationalSummary,
+        claimTextHi: culinary ? classicalRecord.culinaryRoleNoteHi : classicalRecord.educationalSummaryHi,
+        evidenceIds: classicalRecord.citations.map(c => c.evidenceId),
+        ingredientId, claimType: culinary ? 'culinary_context' : 'classical_summary',
+      }],
+    };
+  }
   let parsedClaims: unknown = payload.claims;
   if (!Array.isArray(parsedClaims)) {
     let contentText = '';
@@ -414,10 +447,14 @@ export async function runAyurParamInference(
     return buildDemoOutput(ingredient, classicalRecord, status.modelName);
   }
 
+  const format = process.env.AYURPARAM_API_FORMAT?.trim().toLowerCase();
+  if (format === 'llama-completion' && (!classicalRecord || !classicalRecord.citations.length || ingredient.isCrossContactStatement)) {
+    return { inferenceMode: 'no-retrieved-record', modelId: status.modelName, candidateProperties: null, candidateClaims: [] };
+  }
   const evidenceKey = classicalRecord
     ? classicalRecord.citations.map((c) => c.evidenceId).join(',')
     : 'none';
-  const cacheKey = `${status.modelName}|${ingredient.canonicalId || ingredient.rawInput.toLowerCase()}|${evidenceKey}|${language}`;
+  const cacheKey = `${format}|${process.env.AYURPARAM_API_URL}|${status.modelName}|${ingredient.canonicalId || ingredient.rawInput.toLowerCase()}|${evidenceKey}|${language}`;
   const cacheTtlMs = Math.max(0, Number(process.env.AYURPARAM_CACHE_TTL_MS ?? 300000) || 0);
 
   const cached = inferenceCache.get(cacheKey);

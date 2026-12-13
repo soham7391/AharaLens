@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { samplesMr } from '../../i18n/reportMr';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckSquare,
@@ -72,36 +73,60 @@ export function ScanView({
   // Webcam capture modal state
   const [cameraTarget, setCameraTarget] = useState<LabelSlot | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraReady, setCameraReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraRequest = useRef(0);
+  const inputVersion = useRef(0);
+  const resetReview = () => {
+    inputVersion.current++;
+    if (sourceType === 'sample_preset') setProductName('');
+    setIngredients([]);
+    setRawExtractedPreview('');
+    setOcrModeUsed(undefined);
+    setSourceType('manual_entry');
+    setUserConfirmed(false);
+    setOcrWarnings([]);
+    setOcrWarningsEn([]);
+    setOcrWarningsHi([]);
+  };
+  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
+    videoRef.current = video;
+    if (video) video.srcObject = streamRef.current;
+  }, []);
 
   const frontInputRef = useRef<HTMLInputElement | null>(null);
   const backInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return () => {
+      cameraRequest.current += 1;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
       }
     };
   }, []);
 
   const stopCameraStream = () => {
+    cameraRequest.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
     setCameraTarget(null);
     setCameraError(null);
+    setCameraReady(false);
   };
 
   const openWebcam = async (slot: LabelSlot) => {
-    setCameraError(null);
+    stopCameraStream();
+    const request = cameraRequest.current;
     setCameraTarget(slot);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraError(
-        isHi
+        language === 'mr' ? 'कॅमेरा उपलब्ध नाही. फोटो निवडा.' : isHi
           ? 'इस ब्राउज़र में लाइव कैमरा उपलब्ध नहीं है। कृपया छवि अपलोड बटन का उपयोग करें।'
           : 'Live camera preview is unavailable in this browser context. Please use Upload image instead.'
       );
@@ -113,13 +138,18 @@ export function ScanView({
         video: { facingMode: 'environment' },
         audio: false,
       });
+      if (request !== cameraRequest.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
     } catch {
+      if (request !== cameraRequest.current) return;
       setCameraError(
-        isHi
+        language === 'mr' ? 'कॅमेऱ्याची परवानगी मिळाली नाही.' : isHi
           ? 'कैमरा अनुमति नहीं मिली। कृपया छवि अपलोड बटन से फोटो चुनें।'
           : 'Camera permission was not granted. You can upload a saved label photo instead.'
       );
@@ -127,21 +157,22 @@ export function ScanView({
   };
 
   const captureFromWebcam = () => {
-    if (!videoRef.current || !cameraTarget) return;
     const video = videoRef.current;
+    if (!cameraTarget || !video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+        !video.videoWidth || !video.videoHeight) return;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 960;
-    canvas.height = video.videoHeight || 720;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    resetReview();
     if (cameraTarget === 'front') {
       setFrontImage(dataUrl);
     } else {
       setBackImage(dataUrl);
     }
-    setSourceType('camera_upload');
     stopCameraStream();
   };
 
@@ -150,9 +181,9 @@ export function ScanView({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
+        resetReview();
         if (slot === 'front') setFrontImage(reader.result);
         else setBackImage(reader.result);
-        setSourceType('camera_upload');
         setErrorMsg(null);
       }
     };
@@ -164,22 +195,20 @@ export function ScanView({
     useUploadedOrText?: boolean;
   }) => {
     setErrorMsg(null);
-    setOcrWarnings([]);
-    setOcrWarningsEn([]);
-    setOcrWarningsHi([]);
-    setUserConfirmed(false);
+    resetReview();
+    const version = inputVersion.current;
     setOcrLoading(true);
     setOcrProgress(18);
-    setOcrStageText(isHi ? 'लेबल छवि तैयार हो रही है...' : 'Preparing label input...');
+    setOcrStageText(language === 'mr' ? 'तयारी सुरू आहे…' : isHi ? 'लेबल छवि तैयार हो रही है...' : 'Preparing label input...');
 
     const stageTimer1 = window.setTimeout(() => {
       setOcrProgress(55);
-      setOcrStageText(isHi ? 'सामग्री पैनल पढ़ा जा रहा है...' : 'Reading ingredient panel...');
+      setOcrStageText(language === 'mr' ? 'घटक वाचत आहोत…' : isHi ? 'सामग्री पैनल पढ़ा जा रहा है...' : 'Reading ingredient panel...');
     }, 220);
 
     const stageTimer2 = window.setTimeout(() => {
       setOcrProgress(84);
-      setOcrStageText(isHi ? 'सामग्री नाम अलग किए जा रहे हैं...' : 'Normalizing extracted tokens...');
+      setOcrStageText(language === 'mr' ? 'नोंदी तपासत आहोत…' : isHi ? 'सामग्री नाम अलग किए जा रहे हैं...' : 'Normalizing extracted tokens...');
     }, 460);
 
     try {
@@ -193,31 +222,32 @@ export function ScanView({
 
       window.clearTimeout(stageTimer1);
       window.clearTimeout(stageTimer2);
+      if (version !== inputVersion.current) return;
       setOcrProgress(100);
-      setOcrStageText(isHi ? 'निष्कर्षण पूर्ण' : 'Extraction complete');
+      setOcrStageText(language === 'mr' ? 'वाचन पूर्ण' : isHi ? 'निष्कर्षण पूर्ण' : 'Extraction complete');
 
       if (opts.sampleId) {
         setSourceType('sample_preset');
         setFrontImage(null);
         setBackImage(null);
         const matchedSample = samples.find((s) => s.id === opts.sampleId);
-        setRawTextFallback(matchedSample?.backIngredientText ?? '');
+        setRawTextFallback('');
         setProductName(
-          isHi && matchedSample ? matchedSample.productNameHi : response.detectedProductName
+          language === 'mr' && matchedSample ? samplesMr[matchedSample.id]?.productName ?? response.detectedProductName : isHi && matchedSample ? matchedSample.productNameHi : response.detectedProductName
         );
       } else {
-        if (!productName.trim() && response.detectedProductName) {
+        if ((sourceType === 'sample_preset' || !productName.trim()) && response.detectedProductName) {
           setProductName(response.detectedProductName);
         }
-        setSourceType(frontImage || backImage ? 'camera_upload' : 'manual_entry');
+        setSourceType(response.mode === 'live' ? 'camera_upload' : 'manual_entry');
       }
 
-      setRawExtractedPreview(response.rawExtractedText);
+      setRawExtractedPreview(response.mode === 'demo' && !opts.sampleId ? '' : response.rawExtractedText);
       setIngredients(response.ingredients);
       setOcrWarnings(isHi ? response.warningsHi : response.warnings);
       setOcrWarningsEn(response.warnings);
       setOcrWarningsHi(response.warningsHi);
-      setOcrModeUsed(response.mode);
+      setOcrModeUsed(response.mode === 'manual' ? undefined : response.mode);
     } catch (err) {
       window.clearTimeout(stageTimer1);
       window.clearTimeout(stageTimer2);
@@ -286,8 +316,9 @@ export function ScanView({
     setAnalyzing(true);
     try {
       const report = await api.analyzeConfirmedIngredients({
-        productName: productName.trim() || (isHi ? 'पैकेटबंद उत्पाद' : 'Packaged Food Product'),
+        productName: productName.trim() || (language === 'mr' ? 'पाकीटबंद अन्न' : isHi ? 'पैकेटबंद उत्पाद' : 'Packaged Food Product'),
         confirmedIngredients: cleaned,
+        labelTranscript: rawExtractedPreview,
         userConfirmed: true,
         language,
         sourceType,
@@ -344,17 +375,17 @@ export function ScanView({
               <div className="space-y-1">
                 <p className="text-xs font-medium text-[#830E50]">
                   {demoLoadingId === sample.id
-                    ? isHi
+                    ? language === 'mr' ? 'नमुना उघडत आहोत…' : isHi
                       ? 'सैंपल लोड हो रहा है...'
                       : 'Loading sample...'
-                    : `${isHi ? sample.categoryHi : sample.category} · Sample Preset`}
+                    : `${language === 'mr' ? samplesMr[sample.id]?.category ?? sample.category : isHi ? sample.categoryHi : sample.category} · ${language === 'mr' ? 'नमुना' : isHi ? 'नमूना' : 'Sample Preset'}`}
                 </p>
                 <p className="text-sm font-semibold text-[#1F1219]">
-                  {isHi ? sample.productNameHi : sample.productName}
+                  {language === 'mr' ? samplesMr[sample.id]?.productName ?? sample.productName : isHi ? sample.productNameHi : sample.productName}
                 </p>
               </div>
               <p className="text-xs text-[#634B59] leading-relaxed">
-                {isHi ? sample.noteHi : sample.note}
+                {language === 'mr' ? samplesMr[sample.id]?.note ?? sample.note : isHi ? sample.noteHi : sample.note}
               </p>
             </button>
           ))}
@@ -370,12 +401,12 @@ export function ScanView({
         <section className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-6 md:p-8 space-y-4">
           <div className="space-y-2 max-w-2xl">
             <h2 className="font-display text-xl font-semibold text-[#1F1219]">
-              {isHi
+              {language === 'mr' ? 'स्कॅन करण्यासाठी Google ने साइन इन करा' : isHi
                 ? 'कस्टम उत्पाद स्कैन करने के लिए Google से साइन इन करें'
                 : 'Sign in with Google to scan your own packaged food'}
             </h2>
             <p className="text-sm text-[#4A3542] leading-relaxed">
-              {isHi
+              {language === 'mr' ? 'साइन इन न करता नमुने वापरता येतात.' : isHi
                 ? 'अतिथि ऊपर दिए सैंपल डेमो देख सकते हैं। कस्टम लेबल अपलोड करने, OCR सामग्री संपादित करने, व्यक्तिगत एलर्जी अलर्ट लागू करने और अपनी निजी स्कैन रिपोर्ट सहेजने के लिए साइन इन करें।'
                 : 'Guests can run the sample pantry demonstrations above. Sign in with Google to upload custom package labels, edit extracted ingredients, apply personal allergy alerts, and save your scan history privately.'}
             </p>
@@ -409,7 +440,7 @@ export function ScanView({
                 {frontImage && (
                   <button
                     type="button"
-                    onClick={() => setFrontImage(null)}
+                    onClick={() => { resetReview(); setFrontImage(null); }}
                     className="text-xs font-medium text-[#634B59] hover:text-[#881337] cursor-pointer"
                   >
                     {strings.scan.removeImage}
@@ -464,7 +495,7 @@ export function ScanView({
                 {backImage && (
                   <button
                     type="button"
-                    onClick={() => setBackImage(null)}
+                    onClick={() => { resetReview(); setBackImage(null); }}
                     className="text-xs font-medium text-[#634B59] hover:text-[#881337] cursor-pointer"
                   >
                     {strings.scan.removeImage}
@@ -532,7 +563,7 @@ export function ScanView({
               id="raw-ingredients-textarea"
               rows={3}
               value={rawTextFallback}
-              onChange={(e) => setRawTextFallback(e.target.value)}
+              onChange={(e) => { resetReview(); setRawTextFallback(e.target.value); }}
               placeholder={strings.scan.pasteTextPlaceholder}
               className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
@@ -589,7 +620,7 @@ export function ScanView({
           {rawExtractedPreview && (
             <details className="text-xs text-[#634B59] bg-[#FAF5F8] rounded-xl border border-[#EADCE5] px-3.5 py-2.5">
               <summary className="cursor-pointer font-medium text-[#1F1219]">
-                {isHi ? 'कच्चा लेबल पाठ देखें' : 'View raw extracted label text'}
+                {language === 'mr' ? 'फोटोमधून वाचलेला मजकूर पाहा' : isHi ? 'कच्चा लेबल पाठ देखें' : 'View raw extracted label text'}
               </summary>
               <p className="mt-2 whitespace-pre-wrap leading-relaxed font-mono-tabular text-[11px]">
                 {rawExtractedPreview}
@@ -720,10 +751,11 @@ export function ScanView({
               <p className="text-sm text-[#881337] bg-[#FFF1F2] p-4 rounded-xl">{cameraError}</p>
             ) : (
               <video
-                ref={videoRef}
+                ref={attachVideo}
                 autoPlay
                 playsInline
                 muted
+                onLoadedData={() => setCameraReady(true)}
                 className="w-full h-64 bg-black rounded-xl object-cover"
               />
             )}
@@ -740,6 +772,7 @@ export function ScanView({
                 <button
                   type="button"
                   onClick={captureFromWebcam}
+                  disabled={!cameraReady}
                   className="min-h-[44px] px-5 py-2 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:to-[#8C1056] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
                 >
                   {strings.scan.capturePhoto}

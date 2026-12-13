@@ -1,4 +1,8 @@
+import { isPaperTopic } from '../src/assistant/papers.ts';
+import { searchPapers } from './services/pubmed.ts';
+import { interpretQuestion, makeChatLimiter } from './services/aharaGemini.ts';
 import crypto from 'node:crypto';
+import { attachLabelLines } from './services/labelLines.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { SAMPLE_PRODUCT_PRESETS } from './data/sampleProducts.ts';
 import {
@@ -127,6 +131,7 @@ export function sanitizeProfileContext(
 }
 
 async function runAnalysisPipeline(params: {
+  labelTranscript?: string;
   productName: string;
   confirmedList: string[];
   language: Language;
@@ -148,6 +153,7 @@ async function runAnalysisPipeline(params: {
   } = params;
   const ayurStatus = getAyurParamConfigStatus();
   const corpusStatus = getCorpusVerificationStatus();
+  const started = performance.now();
   const semanticStatus = semanticVerifier.getStatus().status;
   const pediatricRestricted = isPediatricUser(profile);
   const identified = identifyIngredients(confirmedList);
@@ -162,7 +168,7 @@ async function runAnalysisPipeline(params: {
     verifyIngredientInsight(entry.ingredient, entry.classicalRecord, rawInferences[idx], profile)
   );
 
-  const alerts = evaluateSafetyAlerts(identified, profile);
+  const alerts = attachLabelLines(evaluateSafetyAlerts(identified, profile), params.labelTranscript);
   const seasonalContext = await getSeasonalWeatherContext(profile.cityRegion, profile);
   const wellnessSuggestions = buildPersonalizedSuggestions(
     ingredientInsights,
@@ -189,6 +195,7 @@ async function runAnalysisPipeline(params: {
     alerts
   );
 
+  analysisSummaryOverview.analysisMs = Math.round(performance.now() - started);
   const runtimeMode: 'live' | 'demo' = ingredientInsights.some(
     (i) => i.inferenceMode === 'live-ayurparam'
   )
@@ -246,6 +253,35 @@ export async function requireFirebaseAuth(
 export function createApiApp(): express.Express {
   purgeLegacySharedStore();
   const app = express();
+  app.get('/api/ahara/papers', async (req,res) => {
+    const topic = req.query.topic;
+    if (!isPaperTopic(topic)) return res.status(400).json({error:'Choose a supported ingredient'});
+    try {
+      const papers = await searchPapers(topic);
+      res.set('Cache-Control','public, max-age=300');
+      return res.json({papers});
+    } catch {
+      return res.status(503).json({error:'PubMed unavailable'});
+    }
+  });
+  const allowChat = makeChatLimiter();
+  app.post('/api/ahara/intent', requireFirebaseAuth, express.json({limit:'4kb'}), async (req: AuthenticatedRequest,res) => {
+    const {question,section,language,priorQuestions=[]} = req.body ?? {};
+    if (!Array.isArray(priorQuestions) || priorQuestions.length>2 ||
+        priorQuestions.some(q=>typeof q!=='string'||q.length>300) || typeof question !== 'string' || !question.trim() || question.length > 500 ||
+        !['home','profile','scan','results','learn'].includes(section) || !['en','hi','mr'].includes(language)) {
+      return res.status(400).json({error:'Invalid question'});
+    }
+    if (!process.env.GEMINI_API_KEY?.trim()) return res.status(503).json({error:'Chat unavailable'});
+    if (!allowChat(req.authUser!.uid)) return res.status(429).json({error:'Try again later'});
+    res.set('Cache-Control','no-store');
+    try {
+      return res.json(await interpretQuestion(question.trim(),section,language,priorQuestions));
+    } catch (error) {
+      if ((error as {status?:number})?.status===429) return res.status(429).json({error:"Assistant request limit reached"});
+      return res.status(503).json({error:'Chat unavailable'});
+    }
+  });
   app.use(express.json({ limit: '15mb' }));
 
   // Public informational & guest-safe endpoints
@@ -253,6 +289,7 @@ export function createApiApp(): express.Express {
     const ayurStatus = getAyurParamConfigStatus();
     const semanticStatus = semanticVerifier.getStatus();
     const capabilities: SystemCapabilities = {
+      chatConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       modelName: ayurStatus.modelName,
       ayurParamConfigured: ayurStatus.configured,
       ayurParamMode: ayurStatus.mode,
@@ -301,6 +338,7 @@ export function createApiApp(): express.Express {
       const report = await runAnalysisPipeline({
         productName: lang === 'hi' ? sample.productNameHi : sample.productName,
         confirmedList: sample.ingredients,
+        labelTranscript: sample.backIngredientText,
         language: lang,
         sourceType: 'sample_preset',
         profile: createNeutralGuestProfile('Mumbai, Maharashtra, India'),
@@ -406,6 +444,7 @@ export function createApiApp(): express.Express {
         ocrWarnings,
         ocrWarningsHi,
         ocrMode,
+        labelTranscript: typeof body.labelTranscript === 'string' ? body.labelTranscript : undefined,
         profile: safeProfile,
       });
 

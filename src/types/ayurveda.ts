@@ -1,4 +1,4 @@
-export type Language = 'en' | 'hi';
+export type Language = 'en' | 'hi' | 'mr';
 
 export type NavSection = 'home' | 'scan' | 'results' | 'learn' | 'profile';
 
@@ -51,6 +51,7 @@ export interface ProfileContextPayload {
 export type CorpusVerificationStatus = 'demo-unverified' | 'verified-corpus';
 
 export interface SystemCapabilities {
+  chatConfigured?: boolean;
   modelName: string;
   ayurParamConfigured: boolean;
   ayurParamMode: 'live' | 'demo' | 'misconfigured';
@@ -92,7 +93,7 @@ export interface OcrExtractionRequest {
 }
 
 export interface OcrExtractionResponse {
-  mode: 'live' | 'demo';
+  mode: 'live' | 'demo' | 'manual';
   detectedProductName: string;
   rawExtractedText: string;
   ingredients: EditableIngredient[];
@@ -233,7 +234,7 @@ export interface PassportMetadataVerification {
 export interface AyurParamIngredientInsight {
   ingredient: IdentifiedIngredient;
   evidenceStatus: EvidenceStatus;
-  inferenceMode: 'live-ayurparam' | 'demo-ayurparam-adapter';
+  inferenceMode: 'live-ayurparam' | 'demo-ayurparam-adapter' | 'no-retrieved-record';
   propertiesSupported: DravyagunaProperties | null;
   propertyEvidence?: Record<DravyagunaPropertyKey, PropertyEvidenceEntry>;
   metadataVerification?: PassportMetadataVerification;
@@ -251,6 +252,7 @@ export interface AllergyDietaryAlert {
   title: string;
   titleHi: string;
   matchedIngredient: string;
+  labelLine?: string;
   detail: string;
   detailHi: string;
 }
@@ -306,6 +308,7 @@ export interface WellnessSuggestion {
 }
 
 export interface AnalysisSummaryOverview {
+  analysisMs?: number;
   totalSubmittedCount: number;
   recognizedIngredientCount: number;
   crossContactNoticeCount: number;
@@ -350,6 +353,7 @@ export interface PersonalizationTransparency {
 }
 
 export interface ScanAnalysisRequest {
+  labelTranscript?: string;
   productName: string;
   confirmedIngredients: string[];
   userConfirmed: boolean;

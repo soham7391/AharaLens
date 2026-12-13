@@ -1,5 +1,27 @@
 # Sources, Licenses & Corpus Provenance (`SOURCES.md`)
 
+## Classical reading guide · 13 December 2026
+
+The 21 entries in `src/data/classicalReadings.ts` use the section and verse numbering of the [Sanskrit Wikisource transcription of Bhāvamiśra’s Bhāvaprakāśa Nighaṇṭu](https://sa.wikisource.org/wiki/भावप्रकाशः/पूर्वखण्डे_भावप्रकाशनिघण्टुः). Sanskrit terms are normalized lookup names. English and Hindi notes are original paraphrases. The online transcription includes spacing and numbering irregularities. Compare with a printed edition before expert sign-off. These independent reading notes do not verify prior Charaka citations, enter the model prompt or upgrade evidence status.
+
+The section numbers refer to Haritakyadi (2), Karpuradi (3), Guduchyadi (4), Pushpa (5), Amradiphala (7), Dhanya (9), Ghrita (18), Madhu (22) and Ikshu (23).
+
+## Modern research in ingredient passports
+
+The first six summaries are original English and Hindi paraphrases of selected abstracts checked on 13 December 2026. They await expert review and do not validate classical claims or establish effects of packaged products. Botanical family links in `src/data/ingredientResearch.ts` point to NC State Extension and Kew. Cinnamon uses an example species. The research cards do not feed allergy rules or model verification.
+
+| Ingredient | Study | Scope |
+|---|---|---|
+| Turmeric | [PMID 39882178](https://pubmed.ncbi.nlm.nih.gov/39882178/) | Specific extract and knee pain |
+| Ginger | [PMID 21218090](https://pubmed.ncbi.nlm.nih.gov/21218090/) | Capsules and gastric emptying |
+| Green cardamom | [PMID 29026804](https://pubmed.ncbi.nlm.nih.gov/29026804/) | Supplement trial in women with prediabetes |
+| Cinnamon | [PMID 22972104](https://pubmed.ncbi.nlm.nih.gov/22972104/) | Historical Cochrane review |
+| Black pepper | [PMID 29691526](https://pubmed.ncbi.nlm.nih.gov/29691526/) | Short-term beverage study |
+| Holy basil | [PMID 36185698](https://pubmed.ncbi.nlm.nih.gov/36185698/) | Extract and perceived stress |
+| Almond | [PMID 40944180](https://pubmed.ncbi.nlm.nih.gov/40944180/) | Pooled trial data on blood lipids |
+| Sesame | [PMID 41089589](https://pubmed.ncbi.nlm.nih.gov/41089589/) | Very low certainty review of cardiovascular outcomes |
+| Cumin | [PMID 25456022](https://pubmed.ncbi.nlm.nih.gov/25456022/) | Powder with yoghurt in a dietary programme |
+
 This document tracks the provenance, licensing, and attribution requirements for all components referenced or used by **AharaLens – Ayurvedic Food Ingredient Intelligence**.
 
 > **Licensing Boundary**: The repository's [MIT `LICENSE`](LICENSE) applies **only** to the original application source code authored in this repository. Third-party dependencies, external AI models, classical textual editions, fonts, and external APIs remain governed by their respective licenses and terms.
@@ -64,3 +86,8 @@ The application relies on open-source npm packages installed at build/runtime (n
 - **ESLint & `@firebase/eslint-plugin-security-rules`** — MIT / Apache-2.0 Licenses
 - **tsx**, **esbuild**, **autoprefixer** — MIT License
 - **`@google/genai`** — Apache-2.0 License (present in `package.json` from initial template; **not imported or called** in application runtime, as `AyurParam-2.9B` is the required Ayurveda model).
+## Prakriti educational adaptation
+
+The assessment also includes a Marathi translation, spoken options and optional everyday examples. These adaptations require language and practitioner review. The examples do not add points. Voice playback depends on browser support for mr-IN.
+
+Hemant Bhargav et al., [The Brief Prakriti Inventory: Latent structure, reliability, and validity, version 2](https://doi.org/10.12688/wellcomeopenres.25166.2), Table 2 and classification strategy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AharaLens condensed and paraphrased the English items, translated them into Hindi and rotated display order. These adaptations have not been independently validated. Use the original publication for the study instrument. Ambiguous lower ties and rounding-sensitive results display counts without assigning a type.

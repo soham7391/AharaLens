@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
@@ -6,6 +7,7 @@ import { createApiApp } from './server/app.ts';
 
 async function startServer() {
   const app = createApiApp();
+  const httpServer = createServer(app);
   const port = Number(process.env.PORT || 3000);
 
   if (process.env.NODE_ENV === 'production') {
@@ -16,14 +18,16 @@ async function startServer() {
     });
   } else {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      // Keep each dev instance's websocket on its own HTTP port.
+      server: { middlewareMode: true, ws: { server: httpServer } },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   }
 
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`AharaLens server listening on http://0.0.0.0:${port}`);
+  const host = process.env.AYURPARAM_API_FORMAT === 'llama-completion' ? '127.0.0.1' : '0.0.0.0';
+  httpServer.listen(port, host, () => {
+    console.log(`AharaLens server listening on http://${host}:${port}`);
   });
 }
 

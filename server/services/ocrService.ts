@@ -17,9 +17,9 @@ function createIngredientId(index: number, name: string): string {
 
 export function parseIngredientListText(rawText: string): string[] {
   const cleaned = rawText
-    .replace(/\r?\n/g, ', ')
+    .replace(/\r?\n/g, '\n')
     .replace(/^ingredients\s*:\s*/i, '')
-    .replace(/\.\s*(?=(?:may\s+contain|allergen\s+advice|processed\s+in|manufactured\s+in))/gi, ', ')
+    .replace(/\.\s*(?=(?:may\s+contain|allergen\s+advice|processed\s+in|manufactured\s+in))/gi, '\n')
     .trim();
 
   if (!cleaned) return [];
@@ -33,7 +33,8 @@ export function parseIngredientListText(rawText: string): string[] {
     if (ch === '(' || ch === '[') depth += 1;
     if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
 
-    if ((ch === ',' || ch === ';') && depth === 0) {
+    const inNotice = ch === ',' && /^\s*(may\s+contain|allergen\s+advice|processed\s+in|manufactured\s+in|contains\b)/i.test(current);
+    if ((ch === '\n' || ch === ';' || (ch === ',' && !inNotice)) && depth === 0) {
       if (current.trim()) tokens.push(current.trim());
       current = '';
     } else {
@@ -44,7 +45,7 @@ export function parseIngredientListText(rawText: string): string[] {
 
   return tokens
     .map((item) => item.replace(/\.$/, '').trim())
-    .filter((item) => item.length > 1 && item.length <= 150);
+    .filter((item) => item.length > 1 && item.length <= 1000);
 }
 
 export function isExternalOcrConfigured(): boolean {
@@ -78,6 +79,7 @@ async function extractWithGeminiVision(
         'Extract only the printed text visible on these packaged food label images.',
         'Do NOT guess, invent, or add ingredients that are not visibly printed on the label.',
         'Keep "May contain..." or "Allergen advice..." statements as separate items in the ingredients array if printed.',
+        'Preserve original wording and line breaks of ingredient and allergen panels in rawText. Never infer missing words.',
         'Return strict JSON only in this exact schema:',
         '{"productName":"...","rawText":"...","ingredients":["..."]}',
       ].join('\n'),
@@ -135,7 +137,7 @@ async function extractWithGeminiVision(
       (typeof data.productName === 'string' && data.productName.trim()) ||
       request.productNameHint?.trim() ||
       'Scanned Packaged Product',
-    rawExtractedText: rawText || parsed.join(', '),
+    rawExtractedText: rawText,
     ingredients: parsed.map((name, idx) => ({
       id: createIngredientId(idx, name),
       rawText: name,
@@ -256,7 +258,7 @@ export async function extractIngredientsFromScan(
   if (request.rawTextFallback && request.rawTextFallback.trim().length > 0) {
     const parsed = parseIngredientListText(request.rawTextFallback);
     return {
-      mode: isExternalOcrConfigured() ? 'live' : 'demo',
+      mode: 'manual',
       detectedProductName: request.productNameHint?.trim() || 'Packaged Food Product',
       rawExtractedText: request.rawTextFallback.trim(),
       ingredients: parsed.map((name, idx) => ({

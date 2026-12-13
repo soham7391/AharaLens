@@ -409,7 +409,10 @@ export function buildLimitationsAndUncertainty(
     );
   }
 
-  if (runtimeMode === 'demo') {
+  if (insights.length && insights.every(i => i.inferenceMode === 'no-retrieved-record')) {
+    en.push('No eligible source records were retrieved. Model inference was skipped.');
+    hi.push('कोई उपयुक्त स्रोत नहीं मिला। मॉडल का उपयोग नहीं हुआ।');
+  } else if (runtimeMode === 'demo') {
     en.push(
       'AyurParam-2.9B is running in Development/Demo Mode (explicitly configured without an external inference endpoint).'
     );

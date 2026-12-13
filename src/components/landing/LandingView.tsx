@@ -1,3 +1,4 @@
+import { samplesMr, seasonMr } from '../../i18n/reportMr';
 import {
   ArrowRight,
   BookOpen,
@@ -78,6 +79,17 @@ export function LandingView({
             >
               हिन्दी
             </button>
+            <button
+              type="button"
+              onClick={() => onLanguageChange('mr')}
+              className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-lg transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                language === 'mr'
+                  ? 'bg-white text-[#6D0B42] shadow-xs'
+                  : 'text-[#634B59] hover:text-[#5A0736]'
+              }`}
+            >
+              मराठी
+            </button>
           </div>
         </div>
       </div>
@@ -156,7 +168,7 @@ export function LandingView({
             {seasonalContext ? (
               <div className="space-y-2">
                 <h2 className="font-display text-xl font-semibold text-white">
-                  {isHi ? seasonalContext.rituNameHi : seasonalContext.rituName}
+                  {language !== 'en' ? seasonalContext.rituNameHi : seasonalContext.rituName}
                 </h2>
                 <p className="text-xs text-[#F9D5E8] font-mono-tabular">
                   {seasonalContext.cityRegion}
@@ -164,7 +176,7 @@ export function LandingView({
                   {seasonalContext.humidityPercent !== null ? ` · ${seasonalContext.humidityPercent}% RH` : ''}
                 </p>
                 <p className="text-sm leading-relaxed text-[#FFF5FA]">
-                  {isHi ? seasonalContext.rituSummaryHi : seasonalContext.rituSummary}
+                  {language === 'mr' ? seasonMr(seasonalContext) : isHi ? seasonalContext.rituSummaryHi : seasonalContext.rituSummary}
                 </p>
               </div>
             ) : (
@@ -247,14 +259,14 @@ export function LandingView({
               >
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-[#830E50]">
-                    {isHi ? sample.categoryHi : sample.category}
+                    {language === 'mr' ? samplesMr[sample.id]?.category ?? sample.category : isHi ? sample.categoryHi : sample.category}
                   </p>
                   <p className="text-sm font-semibold text-[#1F1219]">
-                    {isHi ? sample.productNameHi : sample.productName}
+                    {language === 'mr' ? samplesMr[sample.id]?.productName ?? sample.productName : isHi ? sample.productNameHi : sample.productName}
                   </p>
                 </div>
                 <p className="text-xs text-[#634B59] leading-relaxed">
-                  {isHi ? sample.noteHi : sample.note}
+                  {language === 'mr' ? samplesMr[sample.id]?.note ?? sample.note : isHi ? sample.noteHi : sample.note}
                 </p>
               </button>
             ))}

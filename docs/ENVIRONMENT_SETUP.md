@@ -1,6 +1,22 @@
 # AharaLens Environment Setup & Configuration Guide
 
-Last verified against codebase: **2026-12-10**
+## Windows local AyurParam · tested 13 December 2026
+
+Run these from the project root after installing npm dependencies. On this development machine the runtime and model are already installed. Only run the setup step on a fresh Windows x64 checkout.
+
+```powershell
+.\server\scripts\setupLocalAyurParam.ps1
+npm run evaluate:local
+npm run dev:ayurparam
+```
+
+Open [AharaLens on localhost](http://localhost:3001). Leave the terminal running. Ctrl+C stops the app and model together. This launcher defaults to port 3001 and binds the web app and CPU model server to loopback. A shell PORT override changes the app port. The launcher passes model configuration to its child process, leaving .env and ordinary npm run dev unchanged. The ordinary diagnostics and evaluate -- --live commands still check the separately configured external endpoint.
+
+The setup downloads the pinned [Windows llama.cpp CPU build](https://github.com/ggml-org/llama.cpp/releases/tag/b13171) and a 1.82 GB [community quantization](https://huggingface.co/A-Aryam/AyurParam-GGUF/tree/dce817a143e8b562197fd461884668d7a1aadfea) of [BharatGen AyurParam](https://huggingface.co/bharatgenai/AyurParam). SHA-256 checks protect download integrity. They do not independently verify conversion quality. Keep the files out of Git and Docker.
+
+For each eligible canonical ingredient, local inference chooses a classical summary, culinary note, or neither from two retrieved excerpts. The model emits one constrained decision. The app uses the matching bilingual corpus text and record citations, then runs its existing checks. It skips missing records and cross-contact notices. It does not generate free-form health advice, validate the source texts or decide allergy flags. The corpus remains demo/unverified. OCR, weather, sign-in and cloud history have their own network dependencies.
+
+## External deployment reference
 
 All private API keys and external service credentials remain strictly on the Node.js server (`process.env`). Never expose server credentials via `VITE_*` variables, frontend components, client API responses, or Git commits.
 
@@ -113,3 +129,23 @@ Once the GPU endpoint is configured:
 ### Server-Side Integration Diagnostic Command
 - Run `npm run check:integrations` (uses local `.env`/shell env) or `npm run check:integrations -- --server http://127.0.0.1:3000` (queries the running Express server's secret-free `/api/diagnostics/integrations?probeWeather=true` endpoint).
 - Reports `CONFIGURED`, `CONNECTED`, `NOT CONFIGURED`, `UNAVAILABLE`, or `NOT TESTED` for Open-Meteo, WeatherAPI, AyurParam, OCR, Semantic Verifier, and Firebase without exposing secrets or invoking live AyurParam inference.
+
+## Optional Gemini assistance in Ahara
+
+Set GEMINI_API_KEY in the server environment. GEMINI_CHAT_MODEL defaults to gemini-3.5-flash-lite and is independent of GEMINI_OCR_MODEL. Restart the server after changes. Never expose credentials through VITE_ variables.
+
+Sign in, open Ahara and select Gemini help. This resets when the dialog closes. Submitted general questions, cooking requests and unmatched questions (including confirmed voice transcripts) are eligible. Automatic suggestion buttons stay local. The request contains the question, page identifier, language and for recognized follow-ups, up to two previous questions that received generated replies (the original subject and the latest follow-up). Closing the dialog, clearing the chat or disabling Gemini clears this context. The question itself can contain sensitive details, so avoid typing personal data. Provider usage can incur charges.
+
+POST /api/ahara/intent requires a Firebase bearer token and is limited to 10 calls per user per minute per server process. Gemini returns a read-only action and optional subject, or labelled plain text for general and cooking questions. The browser resolves this through local tools. It does not send the saved profile, previous answers or scan records to the model. Generated answers are not independently verified. Known safety and evidence requests use local handlers. If interpretation fails, the app shows the local response. For multi-instance deployment configure a shared quota and provider spending limits.
+
+## Live literature discovery
+
+The standalone PubMed panel is no longer shown in Ahara. The backend lookup remains available to developers. No Gemini key is needed. Only a catalogue term goes into the search. The server requests metadata for matching public IDs. Optionally set NCBI_TOOL_EMAIL to a project contact email for NCBI. This address accompanies upstream requests if configured.
+
+The public endpoint /api/ahara/papers accepts only supported topic values. It uses NCBI ESearch and ESummary, limits outbound calls per process, and caches successful lookups for one hour. Run multiple replicas behind a shared upstream rate limiter. See https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/ for NCBI parameters.
+
+Discovery shows up to three title matches with abstracts, filtered to randomized trials, systematic reviews and meta-analyses. It excludes flagged retractions and expressions of concern where detectable. This is a narrow search. Papers are not independently reviewed, translated, used in allergy decisions, or automatically added to audited summaries.
+
+For eligible current questions the Gemini opt-in also enables Google Search grounding. Only the current question is supplied to the search model, with language instructions. Search may have separate quota and charges. Check the project quota if the provider reports HTTP 429. Ahara keeps the dated FSSAI summary available when live citations are unavailable.
+
+With Gemini enabled, research requests that lack a saved answer can use up to five Gemini calls if a translation also needs a second candidate. Gemini extracts a food name in English. PubMed receives the term first. Europe PMC is a backup on request failure. Gemini evaluates up to two candidate abstracts and translates a selected finding for Hindi or Marathi. The server caches up to 64 review searches and 64 English findings for reuse within 15 minutes. No additional API key is required. The public catalogue endpoint remains limited to predefined terms.

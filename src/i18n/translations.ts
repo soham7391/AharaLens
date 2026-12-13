@@ -1,3 +1,4 @@
+import { MR_STRINGS } from './marathi';
 import type { Language } from '../types/ayurveda';
 
 export interface AppStrings {
@@ -1005,7 +1006,7 @@ const HI_STRINGS: AppStrings = {
 };
 
 export function getStrings(lang: Language): AppStrings {
-  return lang === 'hi' ? HI_STRINGS : EN_STRINGS;
+  return lang === 'mr' ? MR_STRINGS : lang === 'hi' ? HI_STRINGS : EN_STRINGS;
 }
 
 export function formatPersonalizedGreeting(
@@ -1016,6 +1017,7 @@ export function formatPersonalizedGreeting(
   const trimmed = displayName.trim();
   if (!trimmed) return null;
   const firstName = trimmed.split(/\s+/)[0] || trimmed;
+  if (preferredLanguage === 'mr') return 'नमस्कार, ' + firstName + '!';
   if (preferredLanguage === 'hi') {
     return `नमस्ते, ${firstName}!`;
   }

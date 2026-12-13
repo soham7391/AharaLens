@@ -1,3 +1,4 @@
+import { alertMr, seasonMr, suggestionMr } from '../../i18n/reportMr';
 import {
   AlertTriangle,
   BookMarked,
@@ -20,6 +21,8 @@ import type {
 } from '../../types/ayurveda';
 import { validateSafeHttpUrl } from '../../utils/evidencePassport';
 import { AnalysisSummarySection } from './AnalysisSummarySection';
+import { IndianVoiceButton } from '../common/IndianVoiceButton';
+import { completeLabelEntry } from '../../data/labelExplanations';
 import { IngredientEvidencePassportCard } from './IngredientEvidencePassportCard';
 import { WhySeeingThisSection } from './WhySeeingThisSection';
 
@@ -97,7 +100,7 @@ export function ResultsView({
 
   const formatTimestamp = (iso: string) => {
     try {
-      return new Intl.DateTimeFormat(isHi ? 'hi-IN' : 'en-US', {
+      return new Intl.DateTimeFormat(language === 'mr' ? 'mr-IN' : isHi ? 'hi-IN' : 'en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
       }).format(new Date(iso));
@@ -125,13 +128,17 @@ export function ResultsView({
     }
   }
   const uniqueSources = Array.from(uniqueSourcesMap.values());
+  const insights = report.ingredientInsights;
+  const liveCount = insights.filter(i => i.inferenceMode === 'live-ayurparam').length;
+  const withheld = insights.reduce((sum, i) => sum + (i.withheldClaimsCount || 0), 0);
+  const elapsed = report.analysisSummaryOverview?.analysisMs;
 
   return (
     <div className="space-y-8">
       {isGuest && (
         <div className="bg-gradient-to-r from-[#FDF2F8] via-white to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs md:text-sm text-[#4A3542] leading-relaxed">
-            {isHi
+            {language === 'mr' ? 'हा पाहुण्यांसाठी नमुना अहवाल आहे.' : isHi
               ? 'आप अतिथि सैंपल पूर्वावलोकन देख रहे हैं। यह रिपोर्ट सहेजी नहीं गई है। अपनी एलर्जी प्राथमिकताएँ लागू करने और स्कैन इतिहास सहेजने के लिए Google से साइन इन करें।'
               : 'You are viewing a guest sample preview with neutral defaults. Sign in with Google to apply your allergy preferences and save scan reports privately.'}
           </p>
@@ -160,7 +167,9 @@ export function ResultsView({
               <span>{formatTimestamp(report.createdAt)}</span>
               <span aria-hidden="true">·</span>
               <span>
-                {report.runtimeMode === 'live'
+                {insights.length > 0 && insights.every(i => i.inferenceMode === 'no-retrieved-record')
+                  ? (language === 'mr' ? 'जुळणारा स्रोत नाही. दावा दाखवलेला नाही.' : isHi ? 'स्रोत नहीं मिला। मॉडल नहीं चला।' : 'No matching source. Model skipped.')
+                  : report.runtimeMode === 'live'
                   ? `Live ${report.modelUsed}`
                   : isHi
                   ? `डेमो / संदर्भ एडाप्टर (लाइव ${report.modelUsed} अनुमान सक्रिय नहीं)`
@@ -169,7 +178,7 @@ export function ResultsView({
               {report.sourceType === 'sample_preset' && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{isHi ? 'सैंपल डेमो रिपोर्ट' : 'Sample Demo Endpoint'}</span>
+                  <span>{language === 'mr' ? 'नमुना' : isHi ? 'सैंपल डेमो रिपोर्ट' : 'Sample Demo Endpoint'}</span>
                 </>
               )}
               <span aria-hidden="true">·</span>
@@ -198,13 +207,30 @@ export function ResultsView({
         </header>
 
         <AnalysisSummarySection report={report} language={language} strings={strings} />
+        <details className="rounded-2xl bg-[#FAF5F8] border border-[#EBC7DB] p-4 text-sm text-[#4A3542]">
+          <summary className="cursor-pointer font-semibold text-[#6D0B42]">
+            {language === 'mr' ? 'स्कॅन कसा तपासला?' : isHi ? 'विश्लेषण कैसे हुआ' : 'How this scan was analysed'}
+          </summary>
+          <dl className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              [language === 'mr' ? 'मॉडेलचे निकाल' : isHi ? 'लाइव मॉडल के परिणाम' : 'Live model results', liveCount + ' / ' + insights.length],
+              [language === 'mr' ? 'वेगळे संदर्भ' : isHi ? 'अलग स्रोत' : 'Distinct references', uniqueSources.length],
+              [language === 'mr' ? 'न दाखवलेले दावे' : isHi ? 'रोके गए दावे' : 'Claims withheld', withheld],
+              [language === 'mr' ? 'सर्व्हरवरील विश्लेषण' : isHi ? 'सर्वर का समय' : 'Server analysis', elapsed == null ? '—' : elapsed + ' ms'],
+            ].map(([label, value]) => <div key={label}>
+              <dt className="text-xs">{label}</dt><dd className="font-semibold text-lg">{value}</dd>
+            </div>)}
+          </dl>
+          <p className="text-xs mt-2">{language === 'mr' ? 'वेळेत फोटो वाचनाचा समावेश नाही.' : isHi ? 'समय में OCR शामिल नहीं है। स्रोतों की गिनती सत्यापन नहीं है।' : 'Timing excludes OCR. Reference counts include unverified sources. Live results may be cached.'}</p>
+        </details>
 
         <section className="bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/60 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-2">
           <h2 className="text-sm font-semibold text-[#1F1219]">
             {strings.results.confirmedIngredientsTitle} ({report.confirmedIngredients.length})
           </h2>
           <p className="text-sm text-[#33202B] leading-relaxed">
-            {report.confirmedIngredients.join(' · ')}
+            {report.confirmedIngredients.map((entry, index) =>
+              completeLabelEntry(entry, insights[index]?.ingredient.rawInput)).join(' · ')}
           </p>
         </section>
       </div>
@@ -238,11 +264,22 @@ export function ResultsView({
                   <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <h3 className="text-sm font-semibold">
-                      {isHi ? alert.titleHi : alert.title}
+                      {language === 'mr' ? alertMr(alert).title : isHi ? alert.titleHi : alert.title}
                     </h3>
                     <p className="text-xs leading-relaxed">
-                      {isHi ? alert.detailHi : alert.detail}
+                      {language === 'mr' ? alertMr(alert).detail : isHi ? alert.detailHi : alert.detail}
                     </p>
+                    {alert.matchedIngredient !== 'Profile Age Band' && (
+                      <div className="mt-2 rounded-lg bg-white/70 p-2 text-xs">
+                        {alert.labelLine
+                          ? report.sourceType === 'sample_preset' ? (language === 'mr' ? 'नमुना मजकूर' : isHi ? 'नमूना' : 'Sample text')
+                            : report.sourceType === 'manual_entry' ? (language === 'mr' ? 'लिहिलेला मजकूर' : isHi ? 'दर्ज पाठ' : 'Entered text')
+                            : (language === 'mr' ? 'फोटोतील मजकूर पाकिटाशी तपासा' : isHi ? 'OCR पाठ · पैकेट से मिलाएँ' : 'OCR transcript · check against packet')
+                          : (language === 'mr' ? 'तपासलेली नोंद. मूळ ओळ उपलब्ध नाही.' : isHi ? 'पुष्ट सामग्री · मूल पंक्ति उपलब्ध नहीं' : 'Confirmed entry · original line unavailable')}
+                        <blockquote className="mt-1 break-words font-medium">{alert.labelLine || alert.matchedIngredient}</blockquote>
+                      </div>
+                    )}
+                    <IndianVoiceButton personal language={language} text={language === 'mr' ? alertMr(alert).detail : isHi ? alert.detailHi : alert.detail} />
                   </div>
                 </div>
               );
@@ -297,10 +334,10 @@ export function ResultsView({
           </div>
           <div>
             <p className="text-[11px] font-medium text-[#FCDDEC] mb-0.5">
-              {isHi ? 'पारंपरिक ऋतु कैलेंडर' : 'Calendar Ritu'}
+              {language === 'mr' ? 'दिनदर्शिकेनुसार ऋतू' : isHi ? 'पारंपरिक ऋतु कैलेंडर' : 'Calendar Ritu'}
             </p>
             <p className="text-sm font-semibold text-white">
-              {isHi ? report.seasonalContext.rituNameHi : report.seasonalContext.rituName}
+              {language !== 'en' ? report.seasonalContext.rituNameHi : report.seasonalContext.rituName}
             </p>
             {report.seasonalContext.weatherUnavailable ||
             report.seasonalContext.weatherSource === 'unavailable' ||
@@ -310,7 +347,7 @@ export function ResultsView({
                   {report.seasonalContext.cityRegion}
                 </p>
                 <p className="text-xs text-[#FCDDEC]">
-                  {isHi
+                  {language === 'mr' ? 'सध्याचं हवामान उपलब्ध नाही.' : isHi
                     ? 'लाइव मौसम डेटा उपलब्ध नहीं है। कैलेंडर-आधारित ऋतु संदर्भ दिखाया गया है।'
                     : 'Live weather is unavailable. Showing calendar-based Ritu context.'}
                 </p>
@@ -332,10 +369,10 @@ export function ResultsView({
                 </p>
                 <p className="text-[11px] text-[#FCDDEC]">
                   {report.seasonalContext.weatherSource === 'weatherapi'
-                    ? isHi
+                    ? language === 'mr' ? 'हवामान WeatherAPI' : isHi
                       ? 'मौसम स्रोत: WeatherAPI'
                       : 'Weather by WeatherAPI'
-                    : isHi
+                    : language === 'mr' ? 'हवामान Open-Meteo' : isHi
                     ? 'मौसम स्रोत: Open-Meteo'
                     : 'Weather by Open-Meteo'}
                 </p>
@@ -343,8 +380,9 @@ export function ResultsView({
             )}
           </div>
           <p className="text-sm text-[#FFF5FA] leading-relaxed">
-            {isHi ? report.seasonalContext.rituSummaryHi : report.seasonalContext.rituSummary}
+            {language === 'mr' ? seasonMr(report.seasonalContext) : isHi ? report.seasonalContext.rituSummaryHi : report.seasonalContext.rituSummary}
           </p>
+          <IndianVoiceButton language={language} text={language === 'mr' ? seasonMr(report.seasonalContext) : isHi ? report.seasonalContext.rituSummaryHi : report.seasonalContext.rituSummary} />
           {report.seasonalContext.seasonalConsiderations.length > 0 && (
             <ul className="space-y-1.5 text-xs text-[#FCEBF4] list-disc pl-4">
               {(isHi
@@ -367,7 +405,7 @@ export function ResultsView({
             <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#EBD39C] text-xs text-[#78350F] leading-relaxed">
               {report.pediatricRestricted
                 ? strings.results.pediatricNotice
-                : isHi
+                : language === 'mr' ? 'वैयक्तिक सूचना नाहीत.' : isHi
                 ? 'आपकी घोषित एलर्जी या आहार प्रतिबंधों के कारण कोई सुरक्षित सामान्य सुझाव शेष नहीं बचा।'
                 : 'No personalized suggestions are displayed under your current allergy and dietary safety restrictions.'}
             </div>
@@ -387,7 +425,7 @@ export function ResultsView({
                   <div key={idx} className="py-3.5 first:pt-0 last:pb-0 space-y-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="text-sm font-semibold text-[#1F1219]">
-                        {isHi ? sug.titleHi : sug.title}
+                        {language === 'mr' ? suggestionMr(sug).title : isHi ? sug.titleHi : sug.title}
                       </h3>
                       <span className="text-[11px] text-[#634B59] whitespace-nowrap">
                         {sug.basis}
@@ -395,7 +433,7 @@ export function ResultsView({
                     </div>
 
                     <p className="text-sm text-[#4A3542] leading-relaxed">
-                      {isHi ? sug.detailHi : sug.detail}
+                      {language === 'mr' ? suggestionMr(sug).detail : isHi ? sug.detailHi : sug.detail}
                     </p>
 
                     {categories.length > 0 && (

@@ -9,11 +9,15 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  startAfter,
+  where,
+  type QueryDocumentSnapshot,
   setDoc,
   Timestamp,
   updateDoc,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { monthBounds, type LogEntry } from '../utils/monthlyScans';
 import type {
   AgeBand,
   AllergyDietaryAlert,
@@ -64,7 +68,7 @@ export async function fetchUserProfileDoc(uid: string): Promise<UserProfile | nu
       uid,
       displayName: typeof data.displayName === 'string' ? data.displayName : '',
       email: typeof data.email === 'string' ? data.email : '',
-      preferredLanguage: data.preferredLanguage === 'hi' ? 'hi' : 'en',
+      preferredLanguage: data.preferredLanguage === 'mr' || data.preferredLanguage === 'hi' ? data.preferredLanguage : 'en',
       onboardingCompleted: data.onboardingCompleted === true,
       declaredAllergies: standardAllergies,
       customAllergies,
@@ -267,6 +271,7 @@ export async function saveUserScanToFirestore(
     title: a.title,
     titleHi: a.titleHi,
     matchedIngredient: a.matchedIngredient,
+    ...(a.labelLine ? { labelLine: a.labelLine } : {}),
     detail: a.detail,
     detailHi: a.detailHi,
   }));
@@ -384,6 +389,35 @@ function docToScanReport(docId: string, data: Record<string, unknown>): ScanAnal
       ? (summary.limitationsAndUncertaintyHi as string[])
       : [],
   };
+}
+
+export async function listMonth(uid: string, year: number, month: number, signal: AbortSignal) {
+  const [start, end] = monthBounds(year, month);
+  const entries: LogEntry[] = [];
+  const base = query(collection(db, 'users', uid, 'scans'),
+    where('createdAt', '>=', start), where('createdAt', '<', end), orderBy('createdAt', 'desc'));
+  let cursor: QueryDocumentSnapshot | undefined;
+  while (!signal.aborted) {
+    const page = await getDocs(query(base, ...(cursor ? [startAfter(cursor)] : []), limit(50)));
+    if (page.metadata.fromCache) throw new Error('Incomplete offline history');
+    for (const row of page.docs) {
+      const data = row.data();
+      const source = data.analysisSummary?.sourceType;
+      const flags = Array.isArray(data.safetyAlerts) ? data.safetyAlerts : [];
+      entries.push({
+        id: row.id, date: timestampToIso(data.createdAt), product: data.productName,
+        sample: source === 'sample_preset',
+        ingredients: Array.isArray(data.confirmedIngredients)
+          ? data.confirmedIngredients.filter((v: unknown) => typeof v === 'string') : [],
+        allergy: flags.some(a => a?.severity === 'allergy'),
+        crossContact: flags.some(a => a?.severity === 'cross_contact'),
+        incomplete: !source || !Array.isArray(data.safetyAlerts) || !Array.isArray(data.confirmedIngredients),
+      });
+    }
+    if (page.size < 50) break;
+    cursor = page.docs[page.size - 1];
+  }
+  return entries;
 }
 
 export async function listUserRecentScans(uid: string): Promise<RecentScanSummary[]> {

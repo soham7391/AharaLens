@@ -1,3 +1,4 @@
+import { marathiLessons } from '../data/learnNarration.ts';
 import { LEARN_AUDIO_MANIFEST } from '../data/learnAudioManifest.ts';
 import type {
   Language,
@@ -12,7 +13,7 @@ export interface LearnAudioPlaybackState {
   activeLanguage: Language;
   status: LearnAudioPlaybackStatus;
   missingOrPendingConceptId: string | null;
-  errorType: 'pending_asset' | 'missing_file' | null;
+  errorType: 'pending_asset' | 'missing_file' | 'voice_unavailable' | null;
 }
 
 export interface AudioElementLike {
@@ -42,6 +43,10 @@ export function getConceptAudioAsset(
 ): LearnAudioLanguageAsset | null {
   const entry = manifest.assets[conceptId];
   if (!entry) return null;
+  if (language === 'mr') {
+    const lesson = marathiLessons[conceptId];
+    return lesson ? { script: lesson.slice(2).join(' '), relativePath: '', available: false, status: 'pending' } : null;
+  }
   return language === 'hi' ? entry.hi : entry.en;
 }
 
@@ -87,6 +92,7 @@ export function createBrowserAudioFactory(): AudioFactory {
 }
 
 export class LearnAudioController {
+  private speech: SpeechSynthesisUtterance | null = null;
   private readonly manifest: LearnAudioManifest;
   private readonly createAudio: AudioFactory;
   private currentAudio: AudioElementLike | null = null;
@@ -126,6 +132,11 @@ export class LearnAudioController {
   }
 
   private releaseAudio(): void {
+    if (this.speech) {
+      this.speech = null;
+      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    }
     if (this.currentAudio) {
       this.currentAudio.onended = null;
       this.currentAudio.onerror = null;
@@ -146,8 +157,35 @@ export class LearnAudioController {
     });
   }
 
-  async play(conceptId: string, language: Language): Promise<void> {
+  async play(conceptId: string, language: Language, voice?: SpeechSynthesisVoice, rate = 1): Promise<void> {
     const asset = getConceptAudioAsset(conceptId, language, this.manifest);
+    if (voice && asset?.script) {
+      if (this.speech && this.state.activeConceptId === conceptId &&
+          this.state.activeLanguage === language && this.state.status === 'paused') {
+        window.speechSynthesis.resume();
+        this.emit({ status: 'playing' });
+        return;
+      }
+      this.releaseAudio();
+      const speech = new SpeechSynthesisUtterance(asset.script);
+      speech.voice = voice;
+      speech.lang = voice.lang;
+      speech.rate = rate;
+      this.speech = speech;
+      const finish = (failed: boolean) => {
+        if (this.speech !== speech) return;
+        this.speech = null;
+        this.emit({ activeConceptId: null, status: 'stopped',
+          missingOrPendingConceptId: failed ? conceptId : null,
+          errorType: failed ? 'voice_unavailable' : null });
+      };
+      speech.onend = () => finish(false);
+      speech.onerror = () => finish(true);
+      this.emit({ activeConceptId: conceptId, activeLanguage: language, status: 'playing',
+        missingOrPendingConceptId: null, errorType: null });
+      try { window.speechSynthesis.speak(speech); } catch { finish(true); }
+      return;
+    }
     if (!asset || !asset.available) {
       this.releaseAudio();
       this.emit({
@@ -230,12 +268,21 @@ export class LearnAudioController {
 
   pause(conceptId?: string): void {
     if (conceptId && this.state.activeConceptId !== conceptId) return;
+    if (this.speech && this.state.status === 'playing') {
+      window.speechSynthesis.pause();
+      this.emit({ status: 'paused' });
+      return;
+    }
     if (!this.currentAudio || this.state.status !== 'playing') return;
     this.currentAudio.pause();
     this.emit({ status: 'paused' });
   }
 
-  async replay(conceptId: string, language: Language): Promise<void> {
+  async replay(conceptId: string, language: Language, voice?: SpeechSynthesisVoice, rate = 1): Promise<void> {
+    if (voice) {
+      this.releaseAudio();
+      return this.play(conceptId, language, voice, rate);
+    }
     const asset = getConceptAudioAsset(conceptId, language, this.manifest);
     if (!asset || !asset.available) {
       this.releaseAudio();

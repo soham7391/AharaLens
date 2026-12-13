@@ -1,3 +1,6 @@
+import type { PaperTopic, Paper } from '../assistant/papers';
+import type { Plan } from '../assistant/intent';
+import type { NavSection } from '../types/ayurveda';
 import { auth } from '../firebase';
 import type {
   AyurvedicConcept,
@@ -41,12 +44,16 @@ async function fetchJson<T>(
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
-    throw new Error((errBody as { error?: string }).error || `Request failed (${res.status})`);
+    throw Object.assign(new Error((errBody as { error?: string }).error || `Request failed (${res.status})`),{status:res.status});
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
+  searchPapers: (topic:PaperTopic, signal:AbortSignal) =>
+    fetchJson<{papers:Paper[]}>('/api/ahara/papers?topic='+encodeURIComponent(topic),{signal}),
+  interpretQuestion: (question:string, section:NavSection, language:Language, signal:AbortSignal, priorQuestions:string[] = []) =>
+    fetchJson<Plan>('/api/ahara/intent', {method:'POST', body:JSON.stringify({question,section,language,priorQuestions}),signal}, true),
   getCapabilities: () => fetchJson<SystemCapabilities>('/api/capabilities'),
   getSamples: () => fetchJson<{ samples: SampleProductPreset[] }>('/api/samples'),
   getGuestSampleDemo: (sampleId: string, lang: Language) =>

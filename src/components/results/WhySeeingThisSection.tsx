@@ -15,10 +15,11 @@ interface WhySeeingThisSectionProps {
   strings: AppStrings;
 }
 
-function formatAgeBandLabel(ageBand: AgeBand | null, isHi: boolean): string | null {
+function formatAgeBandLabel(ageBand: AgeBand | null, language: Language): string | null {
+  const isHi = language === 'hi';
   if (!ageBand) return null;
-  if (ageBand === 'under_18') return isHi ? '18 वर्ष से कम' : 'Under 18';
-  if (ageBand === '60_plus') return isHi ? '60 वर्ष या अधिक' : '60+';
+  if (ageBand === 'under_18') return language === 'mr' ? '१८ वर्षांखालील' : isHi ? '18 वर्ष से कम' : 'Under 18';
+  if (ageBand === '60_plus') return language === 'mr' ? '६०+' : isHi ? '60 वर्ष या अधिक' : '60+';
   return ageBand;
 }
 
@@ -80,7 +81,7 @@ export function WhySeeingThisSection({
 
   const transparency = report.personalizationTransparency ?? buildFallbackTransparency(report);
   const ctx = transparency.contextUsed;
-  const ageLabel = formatAgeBandLabel(ctx.ageBandUsed, isHi);
+  const ageLabel = formatAgeBandLabel(ctx.ageBandUsed, language);
   const prakritiLabel = formatPrakritiLabel(ctx.prakritiUsed, isHi);
 
   const weatherDisplay = ctx.weatherObserved

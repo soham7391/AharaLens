@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { IndianVoiceButton, stopIndianVoice } from '../common/IndianVoiceButton';
+import { useLessonVoice } from '../../utils/useLessonVoice';
+import { marathiLessons, learnNarration } from '../../data/learnNarration';
 import { BookOpen, FileText, Pause, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { LEARN_AUDIO_MANIFEST } from '../../data/learnAudioManifest';
 import type { AppStrings } from '../../i18n/translations';
@@ -17,6 +20,7 @@ interface LearnViewProps {
 
 export function LearnView({ concepts, language, strings }: LearnViewProps) {
   const isHi = language === 'hi';
+  const { selectedVoice, rate } = useLessonVoice(language);
   const [selectedId, setSelectedId] = useState<string>('all');
   const [expandedScripts, setExpandedScripts] = useState<Record<string, boolean>>({});
 
@@ -32,7 +36,10 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
   useEffect(() => {
     const controller = controllerRef.current!;
     const unsubscribe = controller.subscribe(setAudioState);
+    const stop = () => controller.stop();
+    window.addEventListener('ahara-open', stop);
     return () => {
+      window.removeEventListener('ahara-open', stop);
       unsubscribe();
       controller.stop();
     };
@@ -76,7 +83,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
               : 'bg-gradient-to-br from-white to-[#FDF2F8] border-[#EBC7DB] text-[#4A3542] hover:border-[#A21464]/50 hover:text-[#6D0B42]'
           }`}
         >
-          {isHi ? 'सभी अवधारणाएँ' : 'All Concepts'}
+          {language === 'mr' ? 'सर्व संकल्पना' : isHi ? 'सभी अवधारणाएँ' : 'All Concepts'}
         </button>
 
         {concepts.map((concept) => {
@@ -94,7 +101,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                   : 'bg-gradient-to-br from-white to-[#FDF2F8] border-[#EBC7DB] text-[#4A3542] hover:border-[#A21464]/50 hover:text-[#6D0B42]'
               }`}
             >
-              {isHi ? concept.termHi : concept.term}
+              {language === 'mr' ? marathiLessons[concept.id]?.[0] ?? concept.term : isHi ? concept.termHi : concept.term}
             </button>
           );
         })}
@@ -111,7 +118,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
           const isPaused = cardStatus === 'paused';
           const hasFeedback = audioState.missingOrPendingConceptId === concept.id;
           const isScriptOpen = Boolean(expandedScripts[concept.id] || hasFeedback);
-          const conceptTitle = isHi ? concept.termHi : concept.term;
+          const conceptTitle = language === 'mr' ? marathiLessons[concept.id]?.[0] ?? concept.term : isHi ? concept.termHi : concept.term;
 
           const statusText = isPlaying
             ? strings.learn.playingStatus
@@ -131,17 +138,17 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                     {conceptTitle}
                   </h2>
                   <p className="text-xs font-medium text-[#634B59]">
-                    {isHi ? concept.subtitleHi : concept.subtitle}
+                    {language === 'mr' ? marathiLessons[concept.id]?.[1] : isHi ? concept.subtitleHi : concept.subtitle}
                   </p>
                 </div>
 
-                {/* Offline Audio Player Controls */}
+                {/* Profile voice with optional local recording */}
                 {asset && (
                   <div className="rounded-xl border border-[#EBC7DB] bg-gradient-to-r from-[#FDF5F9] to-white p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold text-[#6D0B42] inline-flex items-center gap-1.5">
                         <Volume2 className="w-3.5 h-3.5" />
-                        <span>{strings.learn.audioSectionLabel}</span>
+                        <span>{selectedVoice?.name ?? (language === 'mr' ? 'मराठी आवाज उपलब्ध नाही' : isHi ? 'ऑफ़लाइन रिकॉर्डिंग' : 'Offline recording')}</span>
                       </span>
                       <span className="text-[11px] font-mono-tabular px-2 py-0.5 rounded-md bg-white border border-[#EBC7DB] text-[#634B59]">
                         {statusText}
@@ -151,7 +158,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => controllerRef.current?.play(concept.id, language)}
+                        onClick={() => { stopIndianVoice(); controllerRef.current?.play(concept.id, language, selectedVoice, rate); }}
                         disabled={isPlaying}
                         aria-label={`${strings.learn.playBtn} ${conceptTitle}`}
                         className="min-h-[36px] px-3 py-1.5 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] disabled:opacity-50 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
@@ -173,13 +180,14 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
 
                       <button
                         type="button"
-                        onClick={() => controllerRef.current?.replay(concept.id, language)}
+                        onClick={() => { stopIndianVoice(); controllerRef.current?.replay(concept.id, language, selectedVoice, rate); }}
                         aria-label={`${strings.learn.replayBtn} ${conceptTitle}`}
                         className="min-h-[36px] px-3 py-1.5 bg-white hover:bg-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>{strings.learn.replayBtn}</span>
                       </button>
+
 
                       <button
                         type="button"
@@ -194,17 +202,31 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                       </button>
                     </div>
 
+                    {selectedVoice && <div className="flex flex-wrap items-center gap-3">
+                      <IndianVoiceButton conceptId={concept.id} selectedVoice={selectedVoice} rate={rate} language={language} beforePlay={() => controllerRef.current?.stop()} />
+                      {language !== 'mr' && <button type="button" className="text-xs underline text-[#830E50]"
+                        onClick={() => { stopIndianVoice(); controllerRef.current?.play(concept.id, language); }}>
+                        {isHi ? 'ऑफ़लाइन रिकॉर्डिंग सुनें' : 'Play offline recording'}
+                      </button>}
+                    </div>}
                     {hasFeedback && (
                       <p
                         role="status"
                         className="text-[11px] text-[#78350F] bg-[#FFFBEB] border border-[#EBD39C] rounded-lg px-2.5 py-1.5 leading-relaxed"
                       >
-                        {strings.learn.missingAssetFallback} ({asset.relativePath})
+                        {audioState.errorType === 'voice_unavailable'
+                          ? (language === 'mr' ? 'आवाज उपलब्ध नाही. प्रोफाइलमध्ये दुसरा आवाज निवडा.' : isHi ? 'चुनी गई आवाज़ उपलब्ध नहीं है। ऑफ़लाइन रिकॉर्डिंग सुनें।' : 'Selected voice unavailable. Try the offline recording.')
+                          : strings.learn.missingAssetFallback + (asset.relativePath ? ' (' + asset.relativePath + ')' : '')}
                       </p>
                     )}
 
                     {isScriptOpen && (
                       <p className="text-xs text-[#33202B] bg-white rounded-lg border border-[#F2DFEA] p-2.5 leading-relaxed">
+                        {selectedVoice && learnNarration[concept.id] && <>
+                          <strong>{language === 'mr' ? 'थोडक्यात' : isHi ? 'संक्षेप में' : 'Short version'}</strong><br />
+                          {learnNarration[concept.id][language]}<br /><br />
+                          <strong>{language === 'mr' ? 'सविस्तर' : isHi ? 'पूरी रिकॉर्डिंग' : 'Full recording'}</strong><br />
+                        </>}
                         {asset.script}
                       </p>
                     )}
@@ -212,11 +234,11 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                 )}
 
                 <p className="text-sm text-[#33202B] leading-relaxed">
-                  {isHi ? concept.summaryHi : concept.summary}
+                  {language === 'mr' ? asset?.script : isHi ? concept.summaryHi : concept.summary}
                 </p>
 
                 <div className="divide-y divide-[#F2DFEA] border-t border-b border-[#F2DFEA]">
-                  {concept.keyElements.map((el, idx) => (
+                  {language !== 'mr' && concept.keyElements.map((el, idx) => (
                     <div key={idx} className="py-3 space-y-1">
                       <h3 className="text-xs font-semibold text-[#6D0B42]">
                         {isHi ? el.labelHi : el.label}
