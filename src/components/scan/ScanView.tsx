@@ -1,6 +1,8 @@
 import { samplesMr } from '../../i18n/reportMr';
 import { useRef, useState } from 'react';
 import { GuidedCamera } from './GuidedCamera';
+import { NutritionEditor } from './NutritionEditor';
+import { PacketComparison } from './PacketComparison';
 import { BarcodeLookup } from './BarcodeLookup';
 import { productUrl, type BarcodeProduct } from '../../utils/barcode';
 import {
@@ -55,6 +57,7 @@ export function ScanView({
   const [rawTextFallback, setRawTextFallback] = useState('');
   const [sourceType, setSourceType] = useState<ScanAnalysisReport['sourceType']>('manual_entry');
   const [listing, setListing] = useState<BarcodeProduct>();
+  const [nutrition,setNutrition] = useState<ScanAnalysisReport['nutrition']>();
   const review = useRef<HTMLElement>(null);
   const typedList = useRef<HTMLTextAreaElement>(null);
   function showReview() {
@@ -76,6 +79,7 @@ export function ScanView({
   const [ingredients, setIngredients] = useState<EditableIngredient[]>([]);
   const [newIngredientInput, setNewIngredientInput] = useState('');
   const [userConfirmed, setUserConfirmed] = useState(false);
+  const [comparing,setComparing]=useState(false);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [demoLoadingId, setDemoLoadingId] = useState<string | null>(null);
@@ -86,6 +90,8 @@ export function ScanView({
   const [panelCount, setPanelCount] = useState(1);
   const inputVersion = useRef(0);
   const resetReview = () => {
+    setComparing(false);
+    setNutrition(undefined);
     inputVersion.current++;
     if (sourceType === 'sample_preset' || sourceType === 'barcode') setProductName('');
     setListing(undefined);
@@ -237,7 +243,7 @@ export function ScanView({
       return;
     }
     const cleaned = ingredients.map((i) => i.rawText.trim()).filter(Boolean);
-    if (cleaned.length === 0 || !userConfirmed) return;
+    if (cleaned.length === 0 || !userConfirmed || comparing) return;
 
     setErrorMsg(null);
     setAnalyzing(true);
@@ -245,8 +251,8 @@ export function ScanView({
       const report = await api.analyzeConfirmedIngredients({
         productName: productName.trim() || (language === 'mr' ? 'पाकीटबंद अन्न' : isHi ? 'पैकेटबंद उत्पाद' : 'Packaged Food Product'),
         confirmedIngredients: cleaned,
-        labelTranscript: listing ? undefined : rawExtractedPreview,
-        barcode: listing?.code,
+        labelTranscript: sourceType==='barcode' ? undefined : rawExtractedPreview,
+        barcode: sourceType==='barcode' ? listing?.code : undefined,
         userConfirmed: true,
         language,
         sourceType,
@@ -264,7 +270,7 @@ export function ScanView({
             }
           : undefined,
       });
-      onAnalysisComplete(report);
+      onAnalysisComplete(nutrition ? {...report,nutrition} : report);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Analysis failed');
     } finally {
@@ -353,7 +359,7 @@ export function ScanView({
       ) : (
       <>
       {/* Main Split: Upload / Capture & OCR Editor */}
-      <BarcodeLookup language={language} strings={strings.scan} disabled={ocrLoading || analyzing}
+      <BarcodeLookup language={language} strings={strings.scan} disabled={ocrLoading || analyzing || comparing}
         onPhoto={() => setCameraTarget('back')}
         onUse={(item,action) => {
           resetReview();
@@ -508,7 +514,7 @@ export function ScanView({
               id="product-name-input"
               type="text"
               value={productName}
-              onChange={(e) => setProductName(e.target.value)}
+              onChange={(e) => {setProductName(e.target.value);setUserConfirmed(false);}}
               placeholder={strings.scan.productNamePlaceholder}
               className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DFC9D7] rounded-xl focus:outline-2 focus:outline-[#A21464]"
             />
@@ -579,6 +585,22 @@ export function ScanView({
               : 'Check the packet. Add missing ingredients and allergy notices below. Only the edited list will be analysed.'}</p>
             {!!listing.allergens.length && <p>{language === 'mr' ? 'अॅलर्जी घटक' : isHi ? 'एलर्जी कारक' : 'Listed allergens'} · {listing.allergens.join(', ')}</p>}
             {!!listing.traces.length && <p>{language === 'mr' ? 'संभाव्य अंश' : isHi ? 'संभावित अंश' : 'May contain'} · {listing.traces.join(', ')}</p>}
+            <PacketComparison key={inputVersion.current} language={language} strings={strings.scan}
+              entries={ingredients.map(i=>i.rawText)} disabled={analyzing || ocrLoading}
+              onBusy={value=>{
+                setComparing(value);
+                if (value) setUserConfirmed(false);
+              }}
+              onReplace={result=>{
+                setUserConfirmed(false);
+                setIngredients(result.ingredients);
+                setSourceType('camera_upload');
+                setRawExtractedPreview(result.rawExtractedText);
+                setOcrModeUsed('live');
+                setOcrWarningsEn(result.warnings);
+                setOcrWarningsHi(result.warningsHi);
+                setOcrWarnings(isHi ? result.warningsHi : result.warnings);
+              }}/>
           </div>}
           {ocrWarnings.length > 0 && (
             <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#EBD39C] text-xs text-[#78350F] space-y-1">
@@ -656,13 +678,15 @@ export function ScanView({
             </button>
           </div>
 
+          {(hasValidIngredients || nutrition) && <NutritionEditor key={inputVersion.current} listing={listing}
+            language={language} strings={strings.scan} onChange={setNutrition}/>}
           {/* Mandatory User Confirmation Gate */}
           <div className="pt-3 border-t border-[#F2DFEA] space-y-4">
             <button
               type="button"
               role="checkbox"
               aria-checked={userConfirmed}
-              disabled={!hasValidIngredients}
+              disabled={!hasValidIngredients || comparing}
               onClick={() => setUserConfirmed((prev) => !prev)}
               className="w-full text-left flex items-start gap-3 p-3.5 rounded-xl border border-[#EBC7DB] bg-gradient-to-r from-[#FDF5F9] to-white hover:from-[#FCEBF4] hover:to-white disabled:opacity-50 transition-all duration-200 hover:scale-[1.01] disabled:hover:scale-100 cursor-pointer"
             >
@@ -684,7 +708,7 @@ export function ScanView({
 
             <button
               type="button"
-              disabled={!hasValidIngredients || !userConfirmed || analyzing}
+              disabled={!hasValidIngredients || !userConfirmed || analyzing || comparing}
               onClick={handleAnalyzeConfirmed}
               className="w-full min-h-[48px] px-5 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] disabled:from-[#D8AFC6] disabled:via-[#D8AFC6] disabled:to-[#E2C2D4] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer disabled:cursor-not-allowed"
             >

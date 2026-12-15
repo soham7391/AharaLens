@@ -22,6 +22,7 @@ import type {
 import { validateSafeHttpUrl } from '../../utils/evidencePassport';
 import { AnalysisSummarySection } from './AnalysisSummarySection';
 import { ReportExport } from './ReportExport';
+import { NutritionDashboard } from './NutritionDashboard';
 import { alternativeText } from '../../data/foodAlternatives';
 import { productUrl } from '../../utils/barcode';
 import { IndianVoiceButton } from '../common/IndianVoiceButton';
@@ -189,7 +190,7 @@ export function ResultsView({
               <span>
                 {report.corpusStatus === 'verified-corpus'
                   ? 'Verified Corpus'
-                  : 'Corpus: Unverified Reference'}
+                  : language==='mr' ? 'ग्रंथसंग्रहाची तज्ज्ञ पडताळणी बाकी आहे' : isHi ? 'ग्रंथ संग्रह की विशेषज्ञ समीक्षा बाकी है' : 'Classical collection awaiting expert review'}
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -215,6 +216,7 @@ export function ResultsView({
           {language === 'mr' ? 'पाकिटाशी तपासलेली डेटाबेस नोंद' : isHi ? 'डेटाबेस से मिली सूची' : 'Reviewed database entry'} ·{' '}
           <a className="underline" href={productUrl(report.barcode)} target="_blank" rel="noreferrer">Open Food Facts · {report.barcode} · ODbL</a>
         </p>}
+        {report.nutrition && <NutritionDashboard panel={report.nutrition} language={language} child={report.pediatricRestricted}/>}
         <AnalysisSummarySection report={report} language={language} strings={strings} />
         <details className="rounded-2xl bg-[#FAF5F8] border border-[#EBC7DB] p-4 text-sm text-[#4A3542]">
           <summary className="cursor-pointer font-semibold text-[#6D0B42]">

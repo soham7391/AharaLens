@@ -9,19 +9,30 @@ function notify() {
   revision++;
   listeners.forEach(fn => fn());
 }
-function refresh() {
+export function refreshVoices() {
   voices = window.speechSynthesis?.getVoices() ?? [];
   notify();
 }
+let timers:number[]=[];
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
-    window.speechSynthesis?.addEventListener('voiceschanged', refresh);
-    refresh();
+    window.speechSynthesis?.addEventListener('voiceschanged', refreshVoices);
+    window.addEventListener('focus',refreshVoices);
+    window.addEventListener('pageshow',refreshVoices);
+    refreshVoices();
+    // Some engines populate voices after first paint without firing voiceschanged.
+    timers=[300,1500,4000].map(ms=>window.setTimeout(refreshVoices,ms));
   }
   return () => {
     listeners.delete(listener);
-    if (!listeners.size) window.speechSynthesis?.removeEventListener('voiceschanged', refresh);
+    if (!listeners.size) {
+      window.speechSynthesis?.removeEventListener('voiceschanged', refreshVoices);
+      window.removeEventListener('focus',refreshVoices);
+      window.removeEventListener('pageshow',refreshVoices);
+      timers.forEach(id=>window.clearTimeout(id));
+      timers=[];
+    }
   };
 }
 

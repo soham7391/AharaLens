@@ -370,6 +370,7 @@ export interface ScanAnalysisRequest {
 }
 
 export interface ScanAnalysisReport {
+  nutrition?: import('../utils/nutrition').Panel;
   barcode?: string;
   foodIdea?: import('../data/foodAlternatives').FoodIdea;
   id: string;

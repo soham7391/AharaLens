@@ -10,8 +10,8 @@ import { alertMr, seasonMr } from '../i18n/reportMr.ts';
 import { marathiLessons } from '../data/learnNarration.ts';
 import { identifyIngredient, identifyIngredients } from '../../server/services/ingredientIdentificationService.ts';
 import { evaluateSafetyAlerts } from '../../server/services/safetyService.ts';
-import { matchesStudyForm, studyScope, researchFor, singleFoodId } from '../data/ingredientResearch.ts';
-import { readingFor, nighantuUrl } from '../data/classicalReadings.ts';
+import { matchesStudyForm, studyScope, researchFor } from '../data/ingredientResearch.ts';
+import { classicalPassage } from '../data/classicalReadings.ts';
 import { explainLabel } from '../data/labelExplanations.ts';
 import type { SeasonalContext, NavSection, AyurvedicConcept, Language, RecentScanSummary, ScanAnalysisReport, UserProfile } from '../types/ayurveda.ts';
 
@@ -155,10 +155,10 @@ export function answerQuestion(message: string, ctx: Context): Answer {
       sources: [{name:'Turmeric, the Golden Spice · NCBI Bookshelf', url:'https://www.ncbi.nlm.nih.gov/books/NBK92752/?report=printable'}],
       suggestions: language === 'mr' ? ['संशोधन','आयुर्वेद'] : hi ? ['शोध','आयुर्वेद'] : ['Research','Ayurveda'],
     };
-    const reading = topic && readingFor(singleFoodId(identifyIngredient(topic)) ?? null);
+    const reading = topic && classicalPassage(identifyIngredient(topic));
     const unavailable = language === 'mr' ? 'या विषयाचा सविस्तर इतिहास माझ्याकडे नाही.' : hi ? 'मेरे पास इसका पूरा इतिहास नहीं है।' : 'I don’t have a sourced history for that topic yet.';
     if (reading) return {topic, text: unavailable + ' ' + (language === 'mr' ? 'भावप्रकाश निघंटूमधील नोंद — ' : hi ? 'भावप्रकाश निघंटु का विवरण — ' : 'Here’s how the Bhavaprakasha Nighantu describes it. ') + reading[language],
-      sources: [{name:'Bhavaprakasha ' + reading.location, url:nighantuUrl}]};
+      sources: [{name:'Bhavaprakasha ' + reading.location, url:reading.url}]};
     return {text: unavailable, suggestions: [language === 'mr' ? 'हळदीचा इतिहास' : hi ? 'हल्दी का इतिहास' : 'History of turmeric']};
   }
   const saved = profileAnswer(q, language, ctx.signedIn ? ctx.profile : null, ctx.followingProfile);
@@ -289,7 +289,7 @@ export function answerQuestion(message: string, ctx: Context): Answer {
     };
   }
   const study = researchFor(ingredient);
-  const reading = readingFor(singleFoodId(ingredient) ?? null);
+  const reading = classicalPassage(ingredient);
   const notes = explainLabel(raw.replace(/^(what is |explain |tell me about )/i,'').replace(/\?$/, ''), language);
   if (/\bins\s*471\b/i.test(q) && !notes.length) return {
     text: language === 'mr' ? 'आय एन एस ४७१ हे तेल आणि पाणी मिसळून ठेवायला मदत करणारे मोनो आणि डायग्लिसराइड्स आहेत. क्रमांकावरून स्रोत किंवा प्रमाण कळत नाही.' : hi ? 'INS 471 मोनो और डाइग्लिसराइड का कोड है। यह तेल और पानी को साथ मिलाए रखने में मदद कर सकता है। सिर्फ़ कोड से स्रोत या मात्रा पता नहीं चलती।'
@@ -310,7 +310,7 @@ export function answerQuestion(message: string, ctx: Context): Answer {
       (showStudy || showReading) && (language === 'mr' ? 'तज्ज्ञांची पडताळणी बाकी आहे.' : hi ? 'विशेषज्ञ समीक्षा बाकी है।' : 'Expert review pending.'),
     ].filter(Boolean).join('\n\n'), suggestions: study && reading ? (language === 'mr' ? ['संशोधन','आयुर्वेद'] : hi ? ['शोध','आयुर्वेद'] : ['Research','Ayurveda']) : [], sources: [
       ...notes.map(n => ({name:n.source, url:n.url})),
-      ...(showReading ? [{name: 'Bhavaprakasha ' + reading.location, url: nighantuUrl}] : []),
+      ...(showReading ? [{name: 'Bhavaprakasha ' + reading.location, url: reading.url}] : []),
       ...(showStudy ? [{name:'PubMed ' + study.pmid, url:'https://pubmed.ncbi.nlm.nih.gov/' + study.pmid + '/'}] : []),
     ] };
   }

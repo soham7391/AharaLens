@@ -6,6 +6,8 @@ import type {
   LearnAudioManifest,
 } from '../types/ayurveda.ts';
 
+import { speechText } from './speechText.ts';
+import { voiceLocale } from './indianVoice.ts';
 export type LearnAudioPlaybackStatus = 'stopped' | 'playing' | 'paused';
 
 export interface LearnAudioPlaybackState {
@@ -167,9 +169,9 @@ export class LearnAudioController {
         return;
       }
       this.releaseAudio();
-      const speech = new SpeechSynthesisUtterance(asset.script);
+      const speech = new SpeechSynthesisUtterance(speechText(asset.script));
       speech.voice = voice;
-      speech.lang = voice.lang;
+      speech.lang = voiceLocale(voice);
       speech.rate = rate;
       this.speech = speech;
       const finish = (failed: boolean) => {

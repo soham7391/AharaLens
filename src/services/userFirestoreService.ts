@@ -285,6 +285,7 @@ export async function saveUserScanToFirestore(
         productName: (report.productName.trim() || 'Packaged Food Product').slice(0, 200),
         sourceType: report.sourceType,
         barcode: report.barcode ?? null,
+        nutrition: report.nutrition ?? null,
         runtimeMode: report.runtimeMode,
         corpusStatus: report.corpusStatus,
         semanticVerificationStatus: report.semanticVerificationStatus,
@@ -334,6 +335,7 @@ function docToScanReport(docId: string, data: Record<string, unknown>): ScanAnal
     confirmedIngredients,
     sourceType: (summary.sourceType as ScanAnalysisReport['sourceType']) || 'manual_entry',
     barcode: typeof summary.barcode === 'string' ? summary.barcode : undefined,
+    nutrition: (summary.nutrition ?? undefined) as ScanAnalysisReport['nutrition'],
     runtimeMode: (summary.runtimeMode as ScanAnalysisReport['runtimeMode']) || 'demo',
     corpusStatus:
       (summary.corpusStatus as ScanAnalysisReport['corpusStatus']) || 'demo-unverified',

@@ -2,6 +2,8 @@ import { AlertTriangle, CheckCircle2, ClipboardList, CloudSun, ShieldAlert } fro
 import type { AppStrings } from '../../i18n/translations';
 import type { Language, ScanAnalysisReport } from '../../types/ayurveda';
 import { buildReportSummaryOverview, withheldExplanation } from '../../utils/evidencePassport';
+import { classicalPassage } from '../../data/classicalReadings';
+import { researchFor } from '../../data/ingredientResearch';
 
 interface AnalysisSummarySectionProps {
   report: ScanAnalysisReport;
@@ -16,6 +18,8 @@ export function AnalysisSummarySection({
 }: AnalysisSummarySectionProps) {
   const isHi = language === 'hi';
   const overview = buildReportSummaryOverview(report);
+  const linked = report.ingredientInsights.filter(i=>classicalPassage(i.ingredient)).length;
+  const studies = report.ingredientInsights.filter(i=>researchFor(i.ingredient)).length;
   // Older saved reports mixed model decisions into OCR warnings.
   const uncertainties = (isHi ? overview.ocrUncertaintiesHi : overview.ocrUncertainties)
     .filter(text => !/^\d+ (model-generated statement\(s\) lacked valid evidence IDs|मॉडल कथन वैध स्रोत ID)/.test(text));
@@ -83,16 +87,17 @@ export function AnalysisSummarySection({
 
         <div className="rounded-xl bg-white border border-[#F0DCE8] p-3.5 space-y-1">
           <p className="text-[11px] font-semibold text-[#634B59]">
-            {strings.results.summaryPrimaryVerifiedLabel}
+            {language==='mr'?'ग्रंथातील संदर्भ असलेले घटक':isHi?'ग्रंथ के संदर्भ वाली सामग्री':'Ingredients with classical references'}
           </p>
           <p className="text-lg font-semibold text-[#065F46] font-mono-tabular">
-            {overview.verifiedPrimaryIngredientCount}
+            {linked}
           </p>
           <p className="text-[11px] text-[#634B59]">
-            {strings.results.summarySecondarySourceLabel}:{' '}
-            <span className="font-semibold text-[#1F1219] font-mono-tabular">
-              {overview.secondarySourceIngredientCount}
-            </span>
+            {language==='mr'?'आधुनिक संशोधन':isHi?'आधुनिक शोध':'With modern research'} · {studies}
+          </p>
+          <p className="text-[11px] text-[#634B59]">
+            {language==='mr'?'तज्ज्ञांनी पडताळलेले':isHi?'विशेषज्ञ द्वारा सत्यापित':'Expert-validated primary sources'} · {overview.verifiedPrimaryIngredientCount}
+            {overview.secondarySourceIngredientCount>0 && <> · {strings.results.summarySecondarySourceLabel} {overview.secondarySourceIngredientCount}</>}
           </p>
         </div>
 

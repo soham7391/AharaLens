@@ -9,13 +9,19 @@ import { resolveQuestion, resolvePlan } from '../../src/assistant/resolveQuestio
 import { makeChatLimiter } from '../services/aharaGemini.ts';
 import { conversationContext, nextHistory } from '../../src/assistant/conversation.ts';
 import assert from 'node:assert/strict';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {NutritionDashboard} from '../../src/components/results/NutritionDashboard.tsx';
+import {checkPanel, nutritionRows, parsePanel} from '../../src/utils/nutrition.ts';
 import { answerQuestion, checkRecipe, recipes } from '../../src/assistant/answers.ts';
 import type { ScanAnalysisReport as AssistantReport } from '../../src/types/ayurveda.ts';
 import { CLASSICAL_DRAVYA_CORPUS as readingCorpus } from '../data/classicalCorpus.ts';
-import { readingFor } from '../../src/data/classicalReadings.ts';
+import { readingFor, classicalPassage } from '../../src/data/classicalReadings.ts';
+import { speechText } from '../../src/utils/speechText.ts';
+import { comparePacket } from '../../src/utils/packetComparison.ts';
 import { monthBounds, summarizeMonth } from '../../src/utils/monthlyScans.ts';
 import { completeLabelEntry, explainLabel } from '../../src/data/labelExplanations.ts';
-import { resolveVoiceSettings } from '../../src/utils/indianVoice.ts';
+import { resolveVoiceSettings, voiceKey, voiceLocale } from '../../src/utils/indianVoice.ts';
 import { researchFor } from '../../src/data/ingredientResearch.ts';
 import { SAMPLE_PRODUCT_PRESETS as researchSamples } from '../data/sampleProducts.ts';
 import { items, questionChoices } from '../../src/data/prakriti.ts';
@@ -151,6 +157,44 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main() {
+  await test('Nutrition OCR preserves units and scales a single column to the serving', () => {
+    const panel = checkPanel(parsePanel('Nutrition per 100 g\nServing size 25 g\nEnergy 400 kcal\nTotal sugars 28 g\nAdded sugar 20 g\nTotal fat 16 g\nSaturated fat 8 g\nSodium 400 mg\nProtein 10 g\nCarbohydrate 52 g'));
+    assert.ok(panel);
+    const rows = nutritionRows(panel,'en',true);
+    assert.equal(rows.length,8);
+    assert.equal(rows.find(r=>r.key==='addedSugar')?.percent,10);
+    assert.equal(rows.find(r=>r.key==='sugar')?.percent,undefined);
+    assert.equal(rows.find(r=>r.key==='sodium')?.amount,100);
+    assert.equal(rows.find(r=>r.key==='energy')?.percent,5);
+    assert.ok(nutritionRows(panel,'en',false).every(r=>r.percent===undefined));
+    for (const print of [false,true]) {
+      const html = renderToStaticMarkup(createElement(NutritionDashboard,{panel,language:'en',print}));
+      assert.match(html,/Added sugar/);
+      assert.match(html,/5 g/);
+      assert.match(html,/10%/);
+      assert.match(html,/25 g/);
+    }
+  });
+  await test('Ambiguous nutrient amounts, salt and percentages cannot populate sodium or sugar', () => {
+    const draft = parsePanel('Per 100g Per serving\nSalt 2 g\nSodium 1 g\nAdded sugars 14 g 4 g\nSugar <1 g\nSaturated fat 10%\nProtein 3 g\nProtein 6 g');
+    assert.deepEqual(draft.values,{});
+    assert.equal(checkPanel(draft),undefined);
+    const zero = checkPanel(parsePanel('Per 100 ml\nSodium (mg) 0\nTotal fat 0.2 g'));
+    assert.ok(zero);
+    assert.equal(zero.values.sodium,0);
+    assert.equal(nutritionRows(zero,'en',true)[0].percent,undefined);
+    assert.equal(nutritionRows({...zero,serving:250},'en',true)[1].amount,0.5);
+  });
+  await test('Serving percentages allow over 100%, reject conflicting totals and invalid quantities', () => {
+    const draft = parsePanel('Per serving\nAdded sugar 55 g\nTrans fat 0.5 g');
+    const panel = checkPanel(draft);
+    assert.ok(panel);
+    assert.deepEqual(nutritionRows(panel,'en',true).map(r=>r.percent),[110,25]);
+    for (const values of [{sugar:'2',addedSugar:'3'},{fat:'1',saturated:'2'},{sodium:'-1'},{energy:'12kJ'}]) {
+      assert.equal(checkPanel({...draft,values}),undefined);
+    }
+    assert.equal(checkPanel({...draft,basis:'100g',serving:'0'}),undefined);
+  });
   await test('Retail barcodes preserve leading zeros and reject damaged check digits', () => {
     for (const code of ['96385074', '036000291452', '3017620422003', '03017620422003']) assert.ok(validBarcode(code), code);
     for (const code of ['00000000', '3017620422004', '30176204abc03', '123']) assert.ok(!validBarcode(code));
@@ -973,9 +1017,30 @@ async function main() {
     assert.doesNotMatch(checkRecipe('Rice, turmeric','en',profile).text,/peanuts/i);
     assert.match(checkRecipe(list,'en',null).text,/Sign in/);
   });
+  await test('Barcode comparison preserves repeats, quantities, allergen notices and order',()=>{
+    assert.deepEqual(comparePacket(['Rice','SALT'],[' rice ','Salt']),{listOnly:[],packetOnly:[],orderChanged:false});
+    assert.ok(comparePacket(['Oil','Salt'],['Salt','Oil']).orderChanged);
+    assert.deepEqual(comparePacket(['Milk 2%','Salt','Salt'],['Milk 3%','Salt','May contain nuts']),{
+      listOnly:['Milk 2%','Salt'],packetOnly:['Milk 3%','May contain nuts'],orderChanged:false,
+    });
+  });
+  await test('Speech-only normalization preserves English and Hindi pauses, units and numbers',()=>{
+    assert.equal(speechText('Sugar · 2.5 g • Salt, water. Ready?'),'Sugar 2.5 g Salt, water. Ready?');
+    assert.equal(speechText('हल्दी · जीरा • नमक, पानी। कितना? २.५ ग्राम॥'),'हल्दी जीरा नमक, पानी। कितना? २.५ ग्राम॥');
+    assert.equal(speechText('INS 322 | E-500 → 10% · 1–2 g.'),'INS 322 E-500 10% 1–2 g.');
+  });
+  await test('Classical passage locators exclude unresolved forms and compound entries',()=>{
+    assert.equal(classicalPassage(identifyIngredient('Turmeric powder (3%)'))?.location,'2.197');
+    assert.equal(classicalPassage(identifyIngredient('Dry ginger'))?.location,'2.45');
+    assert.equal(classicalPassage(identifyIngredient('Sugar'))?.location,'23.30');
+    for (const raw of ['May contain wheat','Glucose syrup','Turmeric extract','Ginger','Salt','INS 322','Black cumin','Almond oil','Coffee extract']) {
+      assert.equal(classicalPassage(identifyIngredient(raw)),undefined,raw);
+    }
+  });
   await test('Classical reading guides have bilingual notes without changing evidence status', () => {
     for (const record of Object.values(readingCorpus)) {
       const reading = readingFor(record.canonicalId);
+      assert.ok(reading?.section && reading.url.startsWith('https://sa.wikisource.org/wiki/'));
       assert.ok(reading?.location && reading.term && reading.en && reading.hi, record.canonicalId);
       assert.match(reading.location, /^\d+\.\d+(–\d+)?$/);
     }
@@ -1037,6 +1102,39 @@ async function main() {
     assert.equal(summarizeMonth([], false).top.length, 0);
     assert.deepEqual(monthBounds(2026, 11), [new Date(2026, 11, 1), new Date(2027, 0, 1)]);
   });
+  await test('Mac voice variants support region, script and bare language tags without crossing languages',()=>{
+    const make=(lang:string,name:string)=>({lang,name,localService:true,voiceURI:''});
+    const voices=[make('en_GB','Daniel'),make('hi-Deva-IN','Lekha (Enhanced)'),make('mr','Marathi'),
+      make('en-US','Samantha (Premium)'),make('hi','Hindi'),make('mr_IN','Marathi (Enhanced)'),make('fr-FR','French')];
+    assert.equal(defaultLessonVoice(voices,'hi'),voices[1]);
+    assert.equal(defaultLessonVoice(voices,'mr'),voices[5]);
+    assert.equal(defaultLessonVoice(voices,'en'),voices[3]);
+    assert.equal(defaultLessonVoice([...voices,make('en-IN','Standard')],'en'),voices[3]);
+    assert.equal(voiceLocale(voices[0]),'en-GB');
+    assert.equal(indianVoices(voices,'en').length,2);
+    assert.equal(chooseIndianVoice([voices[1]],'mr'),undefined);
+  });
+  await test('Voice choices survive duplicate URIs, reload, changed ordering and missing voices',()=>{
+    const basic={voiceURI:'com.apple.voice',lang:'en_IN',name:'Voice',localService:true};
+    const natural={...basic,name:'Voice (Enhanced)'};
+    const premium={...basic,name:'Voice (Premium)'};
+    const choices=[basic,natural,premium,{...natural}];
+    const saved=resolveVoiceSettings(choices,'en',voiceKey(natural),1.1);
+    assert.equal(saved.options.length,3);
+    assert.equal(saved.automatic,premium);
+    assert.equal(saved.selectedVoice,natural);
+    assert.equal(resolveVoiceSettings([premium,natural,basic],'en',saved.voiceId,1).selectedVoice,natural);
+    assert.equal(resolveVoiceSettings([basic],'en',saved.voiceId,1).selectedVoice,basic);
+    assert.equal(resolveVoiceSettings([basic],'hi',saved.voiceId,1).selectedVoice,undefined);
+  });
+  await test('Regional natural voices remain selectable and private fallback stays local',()=>{
+    const remote={voiceURI:'natural',lang:'en-AU',name:'Natural',localService:false};
+    const device={voiceURI:'device',lang:'en-US',name:'Device',localService:true};
+    assert.equal(defaultLessonVoice([remote],'en'),remote);
+    assert.equal(chooseIndianVoice([remote,device],'en'),device);
+    assert.equal(chooseIndianVoice([remote],'en'),undefined);
+    assert.equal(resolveVoiceSettings([remote,device],'en','device',1.2).selectedVoice,device);
+  });
   await test('Saved voice and speed apply before automatic choices across narration', () => {
     const voices = ['Neerja', 'Prabhat'].map(name => ({ name, voiceURI: name, lang: 'en-IN', localService: false }));
     const chosen = resolveVoiceSettings(voices, 'en', 'Prabhat', 1.2);
@@ -1093,6 +1191,16 @@ async function main() {
         assert.equal(u.rate, 1.1);
         assert.equal(u.text, LEARN_AUDIO_MANIFEST.assets.rasa.en.script);
       }
+      const testManifest=structuredClone(LEARN_AUDIO_MANIFEST);
+      testManifest.assets.rasa.en.script='Sweet · sour, salty. Ready?';
+      testManifest.assets.rasa.hi.script='मीठा · खट्टा, नमकीन। तैयार?';
+      const lessons=new LearnAudioController(testManifest,()=>{throw Error('Unexpected audio file')});
+      await lessons.play('rasa','en',voice);
+      assert.equal(spoken.at(-1)?.text,'Sweet sour, salty. Ready?');
+      await lessons.play('rasa','hi',{...voice,lang:'hi-IN'} as SpeechSynthesisVoice);
+      assert.equal(spoken.at(-1)?.text,'मीठा खट्टा, नमकीन। तैयार?');
+      assert.equal(testManifest.assets.rasa.hi.script,'मीठा · खट्टा, नमकीन। तैयार?');
+      lessons.stop();
       controller.stop();
     } finally {
       Reflect.deleteProperty(globalThis, 'window');

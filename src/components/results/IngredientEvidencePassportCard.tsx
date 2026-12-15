@@ -25,9 +25,9 @@ import {
 } from '../../utils/evidencePassport';
 
 import { IndianVoiceButton } from '../common/IndianVoiceButton';
-import { studyScope, researchFor, singleFoodId } from '../../data/ingredientResearch';
+import { studyScope, researchFor } from '../../data/ingredientResearch';
 import { explainLabel } from '../../data/labelExplanations';
-import { nighantuUrl, readingFor } from '../../data/classicalReadings';
+import { classicalPassage } from '../../data/classicalReadings';
 import { withheldExplanation } from '../../utils/evidencePassport';
 
 interface IngredientEvidencePassportCardProps {
@@ -116,8 +116,8 @@ export function IngredientEvidencePassportCard({
 
   const propertyMap = derivePropertyEvidenceMap(insight);
   const notes = explainLabel(insight.ingredient.rawInput, language);
-  const study = notes.length ? undefined : researchFor(insight.ingredient);
-  const reading = readingFor(singleFoodId(insight.ingredient) ?? null);
+  const study = researchFor(insight.ingredient);
+  const reading = classicalPassage(insight.ingredient);
   const metadataVerification = deriveMetadataVerification(insight);
   const displayName = isHi ? insight.ingredient.displayNameHi : insight.ingredient.displayName;
   const sanskritValue = isHi
@@ -211,8 +211,20 @@ export function IngredientEvidencePassportCard({
         </div>
       </section>}
 
-      {/* Independent Per-Property Status Overview (always visible) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {reading && <section className="rounded-xl border border-[#EADCE5] bg-white p-4 space-y-2 text-sm">
+            <h4 className="text-[#6D0B42] font-semibold">{language === 'mr' ? 'ग्रंथात काय म्हटलं आहे?' : isHi ? 'शास्त्रीय पाठ का अर्थ' : 'Classical reference'} · {reading.term}</h4>
+            <p>{reading[language]}</p>
+            <p className="text-xs">{language === 'mr' ? 'सोप्या भाषेत अर्थ · तज्ज्ञांची पडताळणी बाकी आहे' : isHi ? 'सरल भावार्थ · विशेषज्ञ जाँच बाकी है' : 'Passage located in Sanskrit Wikisource · Interpretation and ingredient match await expert review'}</p>
+            <div className="flex flex-wrap gap-3 justify-between items-center">
+              <a className="underline text-[#830E50]" href={reading.url} target="_blank" rel="noreferrer">
+                {language === 'mr' ? 'भावप्रकाश निघंटू · संदर्भ' : isHi ? 'भावप्रकाश निघण्टु · वर्ग और श्लोक' : 'Bhavaprakasha Nighantu · Section and verse'} {reading.location} · {reading.section} ↗
+              </a>
+              <IndianVoiceButton language={language} text={(language === 'mr' ? 'तज्ज्ञांची पडताळणी बाकी आहे. ' : isHi ? 'विशेषज्ञ जाँच बाकी है। ' : 'Expert review pending. ') + reading[language]} />
+            </div>
+          </section>}
+      {!passportOpen && DRAVYAGUNA_PROPERTY_KEYS.every(k=>propertyMap[k].status==='no-verified-reference' && !propertyMap[k].values.length)
+        ? <p className="text-xs text-[#634B59]">{language==='mr'?'या घटकासाठी पडताळलेले आयुर्वेदिक गुण उपलब्ध नाहीत.' : isHi?'इस सामग्री के आयुर्वेदिक गुणों की पुष्टि नहीं हुई है।':'No Ayurvedic properties have been verified for this ingredient.'}</p>
+        : <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {DRAVYAGUNA_PROPERTY_KEYS.map((key) => {
           const entry = propertyMap[key];
           const displayValues = isHi ? entry.valuesHi : entry.values;
@@ -240,12 +252,14 @@ export function IngredientEvidencePassportCard({
                   entry.status
                 )}`}
               >
-                {getPropertyStatusLabel(entry.status, strings)}
+                {reading && entry.status==='demo-unverified'
+                  ? language==='mr'?'तज्ज्ञ पडताळणी बाकी':isHi?'विशेषज्ञ समीक्षा बाकी':'Expert review pending'
+                  : getPropertyStatusLabel(entry.status, strings)}
               </span>
             </div>
           );
         })}
-      </div>
+      </div>}
 
           {study && (
             <section className="rounded-xl bg-white border border-[#EADCE5] p-4 space-y-3 text-sm text-[#33202B]">
@@ -273,17 +287,6 @@ export function IngredientEvidencePassportCard({
           )}
       {passportOpen && (
         <div className="space-y-5 pt-2 border-t border-[#F2DFEA]">
-          {reading && <section className="rounded-xl border border-[#EADCE5] bg-white p-4 space-y-2 text-sm">
-            <h4 className="text-[#6D0B42] font-semibold">{language === 'mr' ? 'ग्रंथात काय म्हटलं आहे?' : isHi ? 'शास्त्रीय पाठ का अर्थ' : 'Reading the classical text'} · {reading.term}</h4>
-            <p>{reading[language]}</p>
-            <p className="text-xs">{language === 'mr' ? 'सोप्या भाषेत अर्थ' : isHi ? 'सरल भावार्थ · विशेषज्ञ जाँच बाकी है' : 'Plain-language interpretation · Expert review pending'}</p>
-            <div className="flex flex-wrap gap-3 justify-between items-center">
-              <a className="underline text-[#830E50]" href={nighantuUrl} target="_blank" rel="noreferrer">
-                {language === 'mr' ? 'भावप्रकाश निघंटू · संदर्भ' : isHi ? 'भावप्रकाश निघण्टु · वर्ग और श्लोक' : 'Bhavaprakasha Nighantu · Section and verse'} {reading.location} ↗
-              </a>
-              <IndianVoiceButton language={language} text={(language === 'mr' ? 'तज्ज्ञांची पडताळणी बाकी आहे. ' : isHi ? 'विशेषज्ञ जाँच बाकी है। ' : 'Expert review pending. ') + reading[language]} />
-            </div>
-          </section>}
           {!study && !notes.length && !insight.ingredient.isCrossContactStatement && (
             <p className="text-xs text-[#634B59]">{language === 'mr' ? 'संशोधनाचा सारांश उपलब्ध नाही.' : isHi ? 'इस सामग्री के लिए अभी आधुनिक शोध का सार उपलब्ध नहीं है।' : 'No modern research summary is available for this entry yet.'}</p>
           )}

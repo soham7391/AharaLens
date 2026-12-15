@@ -1,5 +1,12 @@
 // Independent reading guide, not evidence IDs for inference. Locations follow the linked transcription.
+import type {IdentifiedIngredient} from '../types/ayurveda.ts';
+import {singleFoodId} from './ingredientResearch.ts';
+
 export const nighantuUrl = 'https://sa.wikisource.org/wiki/भावप्रकाशः/पूर्वखण्डे_भावप्रकाशनिघण्टुः';
+const sections:Record<string,string> = {
+  2:'हरीतक्यादिवर्गः',3:'कर्पूरादिवर्गः',4:'गुडूच्यादिवर्गः',5:'पुष्पवर्गः',
+  7:'आम्रादिफलवर्गः',9:'धान्यवर्गः',18:'घृतवर्गः',22:'मधुवर्गः',23:'इक्षुवर्गः',
+};
 type Reading = [location: string, term: string, en: string, hi: string, mr: string];
 const readings = new Map<string, Reading>([
   ['haridra', ['2.197','हरिद्रा','Turmeric is described as pungent, bitter, dry and warming. This verse does not specify the taste after digestion.','हल्दी को तीखा, कड़वा, रूखा और गर्म बताया है। यहाँ पाचन के बाद का स्वाद नहीं बताया गया।', 'हळद तिखट, कडू, कोरडी आणि उष्ण सांगितली आहे. विपाकाचा उल्लेख नाही.']],
@@ -29,5 +36,16 @@ export function readingFor(id: string | null) {
   const row = id && readings.get(id);
   if (!row) return;
   const [location, term, en, hi, mr] = row;
-  return { location, term, en, hi, mr };
+  const section = sections[location.split('.')[0]];
+  return { location, term, en, hi, mr, section, url:nighantuUrl+'#'+encodeURIComponent(section) };
+}
+
+// A locator is a reading aid only. Keep it separate from model evidence IDs
+// and from expert sign-off on the mapping, properties or translation.
+export function classicalPassage(ingredient:IdentifiedIngredient) {
+  const id=singleFoodId(ingredient);
+  if (!id || /\b(?:extracts?|flavou?ring|flavou?rs?|essence|concentrate|oil|syrup|colour|starch|isolate|maltodextrin)\b|अर्क|तेल|फ्लेवर/i.test(ingredient.rawInput)) return;
+  if (id==='sharkara' && /\b(?:brown|coconut|palm|invert|fruit|alcohol|free)\b/i.test(ingredient.rawInput)) return;
+  if (id==='godhuma' && /\b(?:gluten|bran|germ)\b/i.test(ingredient.rawInput)) return;
+  return readingFor(id);
 }

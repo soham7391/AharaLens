@@ -1,5 +1,7 @@
 import { useLessonVoice } from '../../utils/useLessonVoice';
 import { IndianVoiceButton } from '../common/IndianVoiceButton';
+import { refreshVoices } from '../../utils/useLessonVoice';
+import { voiceKey, voiceLocale, voiceQuality } from '../../utils/indianVoice';
 import { useEffect, useState } from 'react';
 import { Check, Info, Loader2, LogOut, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
 import { ReportIssueView } from '../report/ReportIssueView';
@@ -375,7 +377,7 @@ export function ProfileView({
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 min-w-0 flex-1 text-xs">
               {language === 'mr' ? 'आवाज' : isHi ? 'आवाज़' : 'Voice'}
-              <select className="w-full rounded-lg border border-[#EBC7DB] bg-white p-2 text-sm"
+              <select className="min-w-0 w-full rounded-lg border border-[#EBC7DB] bg-white p-2 text-sm"
                 value={voiceLanguage + ':' + voiceId}
                 onChange={e => {
                   const value = e.target.value;
@@ -391,8 +393,8 @@ export function ProfileView({
                     <option value={code + ':'} disabled={!group.options.length}>
                       {names[code]} · {group.automatic ? automatic + ' · ' + group.automatic.name : unavailable}
                     </option>
-                    {group.options.map(v => <option key={v.voiceURI} value={code + ':' + v.voiceURI}>
-                      {v.name} · {v.localService ? (language === 'mr' ? 'स्थानिक' : isHi ? 'डिवाइस' : 'Device') : (language === 'mr' ? 'ऑनलाइन' : isHi ? 'ऑनलाइन' : 'Online')}
+                    {group.options.map(v => <option key={voiceKey(v)} value={code + ':' + voiceKey(v)}>
+                      {v.name} · {voiceLocale(v)}{voiceQuality(v) && !/natural|enhanced|premium|neural/i.test(v.name) ? ' · '+voiceQuality(v) : ''} · {v.localService ? (language === 'mr' ? 'स्थानिक' : isHi ? 'डिवाइस' : 'Device') : (language === 'mr' ? 'ऑनलाइन' : isHi ? 'ऑनलाइन' : 'Online')}
                     </option>)}
                   </optgroup>;
                 })}
@@ -408,7 +410,16 @@ export function ProfileView({
           {languages.some(code => voices[code].options.some(v => !v.localService)) && <p className="text-xs">{language === 'mr' ? 'ही निवड संपूर्ण अ‍ॅपसाठी आहे. ऑनलाइन आवाजासाठी मजकूर सेवेकडे जातो. वैयक्तिक निकाल वाचण्यापूर्वी परवानगी घेतली जाते.' : isHi
             ? 'यह पसंद पूरे ऐप पर लागू है। ऑनलाइन आवाज़ पाठ को आवाज़ सेवा के पास भेजती है। निजी नतीजों के लिए पहले अनुमति माँगी जाएगी।'
             : 'Voice and speed apply across the app. Online voices send text to the speech provider. We ask before reading personal results online.'}</p>}
-          <IndianVoiceButton conceptId="rasa" selectedVoice={selectedVoice} rate={rate} language={voiceLanguage} preview />
+          <div className="flex flex-wrap gap-2 items-center">
+            <IndianVoiceButton conceptId="rasa" selectedVoice={selectedVoice} rate={rate} language={voiceLanguage} preview />
+            <button type="button" className="min-h-11 px-2 text-xs font-semibold text-[#830E50] underline" onClick={refreshVoices}>
+              {language==='mr'?'आवाज पुन्हा शोधा':isHi?'आवाज़ें फिर खोजें':'Refresh voices'}
+            </button>
+          </div>
+          <p className="text-xs" role="status">{languages.map(code=>names[code]+' ('+voices[code].options.length+')').join(' · ')}</p>
+          <p className="text-xs">{language==='mr'?'ब्राउझरने उपलब्ध केलेले आवाज येथे दिसतात. Mac वर Accessibility मधून आवाज डाउनलोड करून पुन्हा शोधा.':
+            isHi?'यहाँ ब्राउज़र में उपलब्ध आवाज़ें दिखाई देती हैं। Mac पर Accessibility में आवाज़ डाउनलोड करके फिर खोजें।':
+            'Only voices available to this browser appear here. On Mac, download voices under System Settings → Accessibility → Read & Speak → System voice, then refresh voices.'}</p>
         </section>
 
       {/* 4. Previously Assessed Prakriti (Optional, Non-Diagnostic) */}

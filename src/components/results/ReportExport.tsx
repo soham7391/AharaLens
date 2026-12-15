@@ -6,6 +6,10 @@ import { alternativeText } from '../../data/foodAlternatives';
 import { alertMr, suggestionMr } from '../../i18n/reportMr';
 import type { Language, ScanAnalysisReport } from '../../types/ayurveda';
 
+import { NutritionDashboard } from './NutritionDashboard';
+import { classicalPassage } from '../../data/classicalReadings';
+import { researchFor } from '../../data/ingredientResearch';
+
 export function ReportExport({ report, language, timestamp }: {
   report: ScanAnalysisReport;
   language: Language;
@@ -77,17 +81,24 @@ export function ReportExport({ report, language, timestamp }: {
         <h1>AharaLens</h1>
         <p>{mode}</p>
         <p>{overview}</p>
+        {report.nutrition && <NutritionDashboard panel={report.nutrition} language={language} child={report.pediatricRestricted} print/>}
         {alerts.length > 0 && <h2>{say('Alerts', 'चेतावनियाँ', 'सूचना')}</h2>}
         {alerts.map((text, i) => <p key={i}>{text}</p>)}
         {alternative && <section><h2>{alternative.title}</h2>{alternative.idea}<br />{alternative.note}</section>}
         <h2>{say('Ingredients', 'सामग्री', 'घटक')}</h2>
         <p>{(report.confirmedIngredients ?? report.ingredientInsights.map(i => i.ingredient.rawInput)).join(' · ')}</p>
-        {detailed && report.ingredientInsights.map((item, i) => <section key={i}>
+        {detailed && report.ingredientInsights.map((item, i) => {
+          const passage = classicalPassage(item.ingredient);
+          const study = researchFor(item.ingredient);
+          return <section key={i}>
           <strong>{item.ingredient.rawInput}</strong> · {item.evidenceStatus}
+          {passage && <div><a href={passage.url}>Bhavaprakasha Nighantu {passage.location} · {passage.term}</a>
+            {' · '}{say('Expert review pending','विशेषज्ञ समीक्षा बाकी है','तज्ज्ञांची पडताळणी बाकी आहे')}</div>}
+          {study && <div><a href={'https://pubmed.ncbi.nlm.nih.gov/'+study.pmid+'/'}>PubMed · PMID {study.pmid}</a></div>}
           {item.verifiedClaims.map((claim, j) => <div key={j}>
             {language === 'hi' && claim.claimTextHi || claim.claimText} [{claim.evidenceIds.join(', ')}]
           </div>)}
-        </section>)}
+        </section>})}
         {detailed && !report.pediatricRestricted && report.wellnessSuggestions.length > 0 && <>
           <h2>{say('Wellness suggestions', 'सुझाव', 'आरोग्य सूचना')}</h2>
           {report.wellnessSuggestions.map((s, i) => {

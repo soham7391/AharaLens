@@ -8,7 +8,7 @@ import { assessFrame, combinePanels, cropFrame, focusHint, focusScore, mirrorByD
 type Photo = { frame: HTMLCanvasElement; preview: string; quality: ReturnType<typeof assessFrame> };
 
 export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarcode, onLabel }: {
-  slot: 'front' | 'back';
+  slot: 'front' | 'back' | 'nutrition';
   language: Language;
   strings: AppStrings['scan'];
   onClose: () => void;
@@ -169,7 +169,8 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
     : status === 'soft' ? say('Looks blurry. Move the pack a little farther away and hold still.', 'धुंधला है। पैकेट थोड़ा दूर रखें और स्थिर रहें।', 'अस्पष्ट दिसते. पाकीट थोडे दूर धरून स्थिर ठेवा.')
     : status === 'ready' ? say('Check that the smallest print is readable.', 'सबसे छोटे अक्षर भी साफ़ दिखने चाहिए।', 'सर्वात लहान अक्षरेही स्पष्ट दिसतात का ते तपासा.')
     : say('Starting camera…', 'कैमरा शुरू हो रहा है…', 'कॅमेरा सुरू होत आहे…');
-  const heading = back ? say('Ingredients & allergens', 'सामग्री और एलर्जी', 'घटक आणि अॅलर्जी') : say('Front of pack', 'पैकेट का सामने का भाग', 'पाकिटाची पुढची बाजू');
+  const heading = slot==='nutrition' ? say('Nutrition table','पोषण तालिका','पोषण तक्ता') :
+    back ? say('Ingredients & allergens', 'सामग्री और एलर्जी', 'घटक आणि अॅलर्जी') : say('Front of pack', 'पैकेट का सामने का भाग', 'पाकिटाची पुढची बाजू');
   const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 font-semibold cursor-pointer disabled:opacity-50';
   const primary = button + ' bg-[#830E50] text-white flex-1';
   const secondary = button + ' border border-[#EBC7DB] text-[#760D48]';
@@ -187,6 +188,7 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
           say('Keep all bars upright inside the frame. Lookup starts automatically.', 'सभी पट्टियाँ सीधी फ़्रेम में रखें। खोज अपने आप शुरू होगी।', 'सर्व पट्ट्या उभ्या चौकटीत ठेवा. शोध आपोआप सुरू होईल.')}</p> :
         failed && !shot ? <p role="alert">{say('Camera unavailable. Allow camera access or upload a saved image.', 'कैमरे की अनुमति दें या फोटो अपलोड करें।', 'कॅमेऱ्याला परवानगी द्या किंवा फोटो अपलोड करा.')}</p> :
           <p className="leading-relaxed">{shot ? say('Review the crop. Nothing has been uploaded yet.', 'फोटो जाँचें। अभी कुछ अपलोड नहीं हुआ है।', 'फोटो तपासा. अजून काहीही अपलोड केलेले नाही.')
+            : slot==='nutrition' ? say('Include the column heading, names and units. Keep the rows level.', 'शीर्षक, नाम और इकाइयाँ सीधी रखें।','शीर्षक, नावे व एकके सरळ ठेवा.')
             : !back ? say('Fit the product name and brand inside the frame.', 'नाम और ब्रांड फ़्रेम के अंदर रखें।', 'नाव आणि ब्रँड चौकटीत ठेवा.')
             : saved.length ? say('Rotate the pack slightly. Repeat a few words from the last photo.', 'पैकेट थोड़ा घुमाएँ। पिछली फोटो के कुछ शब्द फिर से दिखाएँ।', 'पाकीट थोडे फिरवा. मागील फोटोतील काही शब्द पुन्हा दिसू द्या.')
             : say('Fill the frame with the ingredient list and allergy warnings. Only the area inside is saved.', 'सामग्री और एलर्जी की चेतावनी फ़्रेम में रखें। केवल अंदर का भाग सहेजा जाएगा।', 'घटक आणि अॅलर्जीच्या सूचना चौकटीत ठेवा. फक्त आतला भाग जतन होईल.')}</p>}

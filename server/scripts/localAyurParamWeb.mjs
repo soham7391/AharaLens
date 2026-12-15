@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
@@ -26,6 +27,8 @@ if (!evaluate) {
 const model = resolve(root, 'model.gguf');
 const assets = resolve(root, 'web-runtime/node_modules/@wllama/wllama/esm');
 const chrome = process.env.AYURPARAM_BROWSER || [
+  ...(process.platform==='darwin' ? ['/Applications',resolve(homedir(),'Applications')].flatMap(dir=>
+    ['Google Chrome','Microsoft Edge','Chromium'].map(name=>resolve(dir,name+'.app','Contents/MacOS',name))) : []),
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
 ].find(existsSync);

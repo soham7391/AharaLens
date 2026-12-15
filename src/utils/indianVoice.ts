@@ -1,37 +1,55 @@
-type Voice = Pick<SpeechSynthesisVoice, 'lang' | 'localService' | 'name'>;
+﻿import type { Language } from '../types/ayurveda';
+type Voice = Pick<SpeechSynthesisVoice, 'lang' | 'localService' | 'name'> & Partial<Pick<SpeechSynthesisVoice,'voiceURI'|'default'>>;
 
-export function resolveVoiceSettings<T extends Voice & {voiceURI: string}>(
-  voices: T[], language: 'en' | 'hi' | 'mr', savedId: string, speed: number
-) {
-  const options = indianVoices(voices, language);
-  const automatic = defaultLessonVoice(options, language);
-  const chosen = options.find(v => savedId && v.voiceURI === savedId);
-  return { options, automatic, selectedVoice: chosen ?? automatic, voiceId: chosen?.voiceURI ?? '',
-    rate: [0.9, 1, 1.1, 1.2].includes(speed) ? speed : 1 };
+export function voiceLocale(voice:Voice) {
+  return voice.lang.trim().replaceAll('_','-');
 }
 
-export function defaultLessonVoice<T extends Voice>(voices: T[], language: 'en' | 'hi' | 'mr') {
-  const options = indianVoices(voices, language);
-  if (language === 'en') {
-    const preferred = options.find(v => /\bNeerja\b/i.test(v.name))
-      ?? options.find(v => /\bPrabhat\b/i.test(v.name));
-    if (preferred) return preferred;
-  }
-  if (language !== 'en') {
-    const names = language === 'mr' ? /aarohi|आरोही|manohar|मनोहर/i : /swara|स्वरा|madhur|मधुर/i;
-    return options.find(v => /microsoft/i.test(v.name) && names.test(v.name))
-      ?? options.find(v => /microsoft.*natural/i.test(v.name))
-      ?? chooseIndianVoice(options, language) ?? options[0];
-  }
-  return chooseIndianVoice(options, language);
+// Some engines share a URI across variants, or return an empty one.
+export function voiceKey(v:Voice) {
+  return JSON.stringify([voiceLocale(v).toLowerCase(),v.voiceURI||'',v.name,!!v.localService]);
 }
 
-export function indianVoices<T extends Voice>(voices: T[], language: 'en' | 'hi' | 'mr') {
-  return voices.filter(v => v.lang.replace('_', '-').toLowerCase() === language + '-in');
+export function voiceQuality(v:Voice) {
+  const label = v.name+' '+(v.voiceURI||'');
+  if (/premium/i.test(label)) return 'Premium';
+  if (/enhanced/i.test(label)) return 'Enhanced';
+  if (/natural|neural/i.test(label)) return 'Natural';
+  return '';
 }
 
-export function chooseIndianVoice<T extends Voice>(voices: T[], language: 'en' | 'hi' | 'mr') {
-  const local = indianVoices(voices, language).filter(v => v.localService);
-  return local.find(v => /natural|neural|enhanced|premium/i.test(v.name))
-    ?? local.find(v => /Heera|Swara/i.test(v.name)) ?? local[0];
+function rank(v:Voice) {
+  const locale=voiceLocale(v).toLowerCase();
+  const indian=/^(en|hi|mr)(-[a-z]{4})?-in(?:-|$)/.test(locale);
+  const quality=voiceQuality(v);
+  const preferred=/\bNeerja\b/i.test(v.name)?3:/\bPrabhat\b|Aarohi|आरोही|Manohar|मनोहर|Swara|स्वरा|Madhur|मधुर/i.test(v.name)?2:0;
+  return (quality?40:0)+(indian?20:0)+(v.localService?6:0)+(quality==='Premium'?2:0)+preferred+(v.default?1:0);
+}
+
+export function indianVoices<T extends Voice>(voices:T[],language:Language):T[] {
+  const seen=new Set<string>();
+  return voices.filter(v=>{
+    if (voiceLocale(v).split('-')[0].toLowerCase()!==language) return false;
+    const id=voiceKey(v);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).sort((a,b)=>rank(b)-rank(a) || a.name.localeCompare(b.name) || voiceKey(a).localeCompare(voiceKey(b)));
+}
+
+export function defaultLessonVoice<T extends Voice>(voices:T[],language:Language) {
+  return indianVoices(voices,language)[0];
+}
+
+// Never use a network voice as a privacy fallback.
+export function chooseIndianVoice<T extends Voice>(voices:T[],language:Language) {
+  return indianVoices(voices,language).find(v=>v.localService);
+}
+
+export function resolveVoiceSettings<T extends Voice>(voices:T[],language:Language,savedId:string,speed:number) {
+  const options=indianVoices(voices,language);
+  const automatic=options[0];
+  const chosen=savedId ? options.find(v=>voiceKey(v)===savedId) ?? options.find(v=>v.voiceURI===savedId) : undefined;
+  return {options,automatic,selectedVoice:chosen??automatic,voiceId:chosen?voiceKey(chosen):'',
+    rate:[0.9,1,1.1,1.2].includes(speed)?speed:1};
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
-import { chooseIndianVoice } from '../../utils/indianVoice';
+import { speechText } from '../../utils/speechText';
+import { chooseIndianVoice, voiceKey, voiceLocale } from '../../utils/indianVoice';
 import { useLessonVoice } from '../../utils/useLessonVoice';
 import { learnNarration } from '../../data/learnNarration';
 import { items, questionChoices } from '../../data/prakriti';
@@ -44,14 +45,14 @@ export function IndianVoiceButton({ language, text, beforePlay, conceptId, selec
       window.removeEventListener('ahara-voice-stop', reset);
       if (owned.current === current) stopIndianVoice();
     };
-  }, [language, script, active?.voiceURI, speed]);
+  }, [language, script, active && voiceKey(active), speed]);
 
   if (!active || !script) return null;
   function toggle() {
     stopIndianVoice();
     if (playing || !active || !script) return;
     beforePlay?.();
-    const speech = new SpeechSynthesisUtterance(script);
+    const speech = new SpeechSynthesisUtterance(speechText(script));
     let voice = active;
     if (personal && !active.localService && !window.confirm(mr
       ? 'निकाल वाचण्यासाठी हा वैयक्तिक मजकूर ऑनलाइन आवाज सेवेकडे पाठवायचा का? रद्द केल्यास उपलब्ध स्थानिक आवाज वापरला जाईल.'
@@ -63,7 +64,7 @@ export function IndianVoiceButton({ language, text, beforePlay, conceptId, selec
       voice = local;
     }
     speech.voice = voice;
-    speech.lang = voice.lang;
+    speech.lang = voiceLocale(voice);
     speech.rate = speed;
     owned.current = speech;
     current = speech;
@@ -85,7 +86,7 @@ export function IndianVoiceButton({ language, text, beforePlay, conceptId, selec
       <Volume2 size={15} />
       {mr ? (playing ? 'थांबवा' : preview ? 'आवाज ऐका' : conceptId ? 'थोडक्यात ऐका' : 'मराठीत ऐका') : playing ? (hi ? 'रोकें' : 'Stop reading') : preview ? (hi ? 'आवाज़ सुनें' : 'Preview voice') : conceptId
         ? (hi ? 'संक्षेप में सुनें' : 'Listen to short version')
-        : (hi ? 'हिन्दी में सुनें' : 'Listen in Indian English')}
+        : (hi ? 'हिन्दी में सुनें' : 'Listen in English')}
     </button>
     {failed && <span role="status" className="text-xs">{mr ? 'आवाज उपलब्ध नाही. दुसरा आवाज निवडा.' : hi ? 'आवाज़ उपलब्ध नहीं है।' : 'Voice unavailable. Check Profile → Voice and speed.'}</span>}
   </>;

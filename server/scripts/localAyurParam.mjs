@@ -1,19 +1,21 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import { once } from 'node:events';
 
 const model = '.local-ayurparam/model.gguf';
-const runtime = '.local-ayurparam/runtime/llama-server.exe';
+const mac = process.platform === 'darwin';
+const runtime = mac ? ['/opt/homebrew/bin/llama-server','/usr/local/bin/llama-server'].find(existsSync) ?? 'llama-server'
+  : '.local-ayurparam/runtime/llama-server.exe';
 const evaluate = process.argv[2] === 'evaluate';
 async function verify(path, expected) {
   const sha = createHash('sha256');
   for await (const chunk of createReadStream(path)) sha.update(chunk);
   if (sha.digest('hex') !== expected) throw new Error('Unexpected SHA-256 for ' + path);
 }
-await verify(runtime, '8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9');
+if (!mac) await verify(runtime, '8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9');
 await verify(model, 'c188720f790981a1fe13142dcfc6bea2bb2dc177484689bba66a5b8cac4fee94');
 const probe = createServer();
 probe.listen(0, '127.0.0.1');
@@ -22,7 +24,8 @@ const port = String(probe.address().port);
 await new Promise(resolve => probe.close(resolve));
 const url = 'http://127.0.0.1:' + port;
 function startupFailure(error) {
-  console.error('Local AyurParam could not start (' + error.code + '). Check runtime permissions, Windows Application Control and installed dependencies.');
+  console.error('Local AyurParam could not start (' + error.code + '). ' +
+    (mac ? 'Install llama.cpp with Homebrew and check llama-server --version.' : 'Check runtime permissions, Windows Application Control and installed dependencies.'));
   process.exit(1);
 }
 let server, child;
@@ -42,7 +45,7 @@ process.once('exit', stop);
 process.once('SIGINT', () => process.exit(130));
 process.once('SIGTERM', () => process.exit(143));
 try {
-  console.log('Loading local AyurParam Q4_K_M on CPU...');
+  console.log('Loading local AyurParam Q4_K_M with llama-server...');
   const deadline = Date.now() + 120000;
   while (true) {
     if (server.exitCode !== null || Date.now() > deadline) throw new Error('Local llama-server failed to start');

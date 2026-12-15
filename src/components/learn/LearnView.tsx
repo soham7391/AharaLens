@@ -8,6 +8,7 @@ import type { AppStrings } from '../../i18n/translations';
 import type { AyurvedicConcept, Language } from '../../types/ayurveda';
 import {
   getConceptAudioAsset,
+  createBrowserAudioFactory,
   LearnAudioController,
   type LearnAudioPlaybackState,
 } from '../../utils/learnAudio';
@@ -26,7 +27,9 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
 
   const controllerRef = useRef<LearnAudioController | null>(null);
   if (!controllerRef.current) {
-    controllerRef.current = new LearnAudioController(LEARN_AUDIO_MANIFEST);
+    const audio=createBrowserAudioFactory();
+    controllerRef.current = new LearnAudioController(LEARN_AUDIO_MANIFEST,
+      path=>audio(import.meta.env.AHARA_PHONE ? path.replace('./audio/', '/assets/audio/') : path));
   }
 
   const [audioState, setAudioState] = useState<LearnAudioPlaybackState>(() =>
@@ -148,7 +151,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold text-[#6D0B42] inline-flex items-center gap-1.5">
                         <Volume2 className="w-3.5 h-3.5" />
-                        <span>{selectedVoice?.name ?? (language === 'mr' ? 'मराठी आवाज उपलब्ध नाही' : isHi ? 'ऑफ़लाइन रिकॉर्डिंग' : 'Offline recording')}</span>
+                        <span>{selectedVoice?.name ?? (language === 'mr' ? 'मराठी आवाज उपलब्ध नाही. प्रोफाइलमध्ये आवाज पुन्हा शोधा किंवा मजकूर वाचा.' : isHi ? 'ऑफ़लाइन रिकॉर्डिंग' : 'Offline recording')}</span>
                       </span>
                       <span className="text-[11px] font-mono-tabular px-2 py-0.5 rounded-md bg-white border border-[#EBC7DB] text-[#634B59]">
                         {statusText}
@@ -159,7 +162,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                       <button
                         type="button"
                         onClick={() => { stopIndianVoice(); controllerRef.current?.play(concept.id, language, selectedVoice, rate); }}
-                        disabled={isPlaying}
+                        disabled={isPlaying || (!selectedVoice && !asset.available)}
                         aria-label={`${strings.learn.playBtn} ${conceptTitle}`}
                         className="min-h-[36px] px-3 py-1.5 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] disabled:opacity-50 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                       >
@@ -181,6 +184,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
                       <button
                         type="button"
                         onClick={() => { stopIndianVoice(); controllerRef.current?.replay(concept.id, language, selectedVoice, rate); }}
+                        disabled={!selectedVoice && !asset.available}
                         aria-label={`${strings.learn.replayBtn} ${conceptTitle}`}
                         className="min-h-[36px] px-3 py-1.5 bg-white hover:bg-[#FCEBF4] border border-[#EBC7DB] text-[#6D0B42] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                       >
@@ -204,7 +208,7 @@ export function LearnView({ concepts, language, strings }: LearnViewProps) {
 
                     {selectedVoice && <div className="flex flex-wrap items-center gap-3">
                       <IndianVoiceButton conceptId={concept.id} selectedVoice={selectedVoice} rate={rate} language={language} beforePlay={() => controllerRef.current?.stop()} />
-                      {language !== 'mr' && <button type="button" className="text-xs underline text-[#830E50]"
+                      {asset.available && <button type="button" className="text-xs underline text-[#830E50]"
                         onClick={() => { stopIndianVoice(); controllerRef.current?.play(concept.id, language); }}>
                         {isHi ? 'ऑफ़लाइन रिकॉर्डिंग सुनें' : 'Play offline recording'}
                       </button>}

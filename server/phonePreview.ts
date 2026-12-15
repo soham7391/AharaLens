@@ -10,7 +10,8 @@ import { runAnalysisPipeline } from './app.ts';
 
 // Dedicated listener. Never mount the main application's authenticated routes here.
 export function createPhonePreview(origin: string, key: string) {
-  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin) || !/^[a-f0-9]{64}$/.test(key)) {
+  const localGateway = origin === 'http://127.0.0.1:48638';
+  if ((!localGateway && !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) || !/^[a-f0-9]{64}$/.test(key)) {
     throw Error('Invalid team preview configuration');
   }
   const app = express();
