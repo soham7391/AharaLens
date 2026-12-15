@@ -28,6 +28,7 @@ import { IndianVoiceButton } from '../common/IndianVoiceButton';
 import { studyScope, researchFor } from '../../data/ingredientResearch';
 import { explainLabel } from '../../data/labelExplanations';
 import { classicalPassage } from '../../data/classicalReadings';
+import { plantName } from '../../data/plantNames';
 import { withheldExplanation } from '../../utils/evidencePassport';
 
 interface IngredientEvidencePassportCardProps {
@@ -120,7 +121,10 @@ export function IngredientEvidencePassportCard({
   const reading = classicalPassage(insight.ingredient);
   const metadataVerification = deriveMetadataVerification(insight);
   const displayName = isHi ? insight.ingredient.displayNameHi : insight.ingredient.displayName;
-  const sanskritValue = isHi
+  const plant=insight.ingredient.isCrossContactStatement ? undefined : plantName(insight.ingredient.rawInput);
+  const sourceLabel=language==='mr'?'मूळ वनस्पती':isHi?'स्रोत पौधा':'Source plant';
+  const nonPlant=/^(?:(?:rock |iodized |iodised |common |sea |table )?salt|water|ghee|honey|milk|eggs?|नमक|मीठ|पानी|पाणी|दूध|घी|तूप)$/i.test(insight.ingredient.rawInput.trim());
+  const sanskritValue = language!=='en'
     ? insight.ingredient.sanskritNameHi || insight.ingredient.sanskritName
     : insight.ingredient.sanskritName;
 
@@ -140,7 +144,7 @@ export function IngredientEvidencePassportCard({
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#4A3542]">
+          {!insight.ingredient.isCrossContactStatement && <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#4A3542]">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold text-[#1F1219]">
                 {strings.results.passportBotanicalLabel}:
@@ -157,7 +161,10 @@ export function IngredientEvidencePassportCard({
                   </span>
                 </>
               ) : (
-                <span className="text-[#634B59]">{strings.results.passportNotRecorded}</span>
+                plant ? <a className="underline" href={plant.url} target="_blank" rel="noreferrer">{sourceLabel} · <i>{plant.botanical}</i> ↗</a> :
+                <span className="text-[#634B59]">{nonPlant
+                  ? language==='mr'?'लागू नाही':isHi?'लागू नहीं':'Not applicable'
+                  : language==='mr'?'वनस्पतीची ओळख निश्चित नाही':isHi?'पौधे की पहचान स्पष्ट नहीं':'Plant species not established'}</span>
               )}
             </div>
 
@@ -177,10 +184,11 @@ export function IngredientEvidencePassportCard({
                   </span>
                 </>
               ) : (
-                <span className="text-[#634B59]">{strings.results.passportNotRecorded}</span>
+                plant?.sanskrit ? <a className="underline" href={plant.url} target="_blank" rel="noreferrer">{sourceLabel} · {language==='en'?plant.sanskrit:plant.devanagari} ↗</a> :
+                <span className="text-[#634B59]">{language==='mr'?'नावाची पुष्टी बाकी':isHi?'नाम की पुष्टि नहीं हुई':'No confirmed equivalent'}</span>
               )}
             </div>
-          </div>
+          </div>}
         </div>
 
         <button

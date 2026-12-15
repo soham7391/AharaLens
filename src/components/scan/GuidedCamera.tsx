@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import {enhanceLabel,stabilityGate,thumbnail} from './ocrCamera';
 import { Camera, Check, Plus, RotateCcw, X } from 'lucide-react';
 import type { Language } from '../../types/ayurveda';
 import type { AppStrings } from '../../i18n/translations';
@@ -28,6 +29,10 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
   const [device, setDevice] = useState('');
   const [nextCamera, setNextCamera] = useState('');
   const [capturing, setCapturing] = useState(false);
+  const [auto,setAuto]=useState(true);
+  const [tip,setTip]=useState(-1);
+  const [rejected,reject]=useState(false);
+  const lock=useRef(false);
   const [barcodeSeen, setBarcodeSeen] = useState(false);
   const generation = useRef(0);
   const mirrorChoices = useRef(new Map<string, boolean>());
@@ -104,20 +109,39 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
   }, [onBarcode, failed]);
 
   useEffect(() => {
-    if (shot || failed) return;
+    if (shot || failed || capturing) return;
+    const buffer=document.createElement('canvas');
+    let stable=stabilityGate(),blurSince=0,lastTime=-1;
+    setQuality(undefined);setTip(-1);
     function check() {
       if (!video.current || !guide.current) return;
-      const sample = cropFrame(video.current, guide.current, 640);
+      const now=performance.now();
+      if(document.hidden||video.current.paused||video.current.currentTime===lastTime){
+        setQuality(undefined);stable=stabilityGate();return;
+      }
+      lastTime=video.current.currentTime;
+      const sample = cropFrame(video.current, guide.current, 640,buffer);
       const pixels = sample?.getContext('2d')?.getImageData(0, 0, sample.width, sample.height);
-      setQuality(pixels ? assessFrame(pixels) : undefined);
+      const state=pixels?assessFrame(pixels):undefined;
+      setQuality(state);
+      if(!pixels||state!=='ready'){
+        stable=stabilityGate();
+        blurSince ||= now;
+        setTip(now-blurSince<2000?-1:Math.floor((now-blurSince-2000)/2000)%4);
+        return;
+      }
+      blurSince=0;setTip(-1);
+      if(!onBarcode&&auto&&stable(now,thumbnail(pixels)))void capture();
     }
     check();
-    const id = window.setInterval(check, 450);
+    const id = window.setInterval(check, 180);
     return () => window.clearInterval(id);
-  }, [shot, failed]);
+  }, [shot, failed, capturing, device, auto, !!onBarcode]);
 
   async function capture() {
-    if (capturing) return;
+    if (lock.current || onBarcode || document.hidden) return;
+    lock.current=true;
+    reject(false);
     const id = generation.current;
     setCapturing(true);
     setSaveError(false);
@@ -126,18 +150,21 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
       let best: {frame: HTMLCanvasElement; score: number} | undefined;
       for (let i = 0; i < 3; i++) {
         if (i) await new Promise(resolve => window.setTimeout(resolve, 110));
-        if (generation.current !== id || !video.current || !guide.current) return;
+        if (generation.current !== id || !video.current || !guide.current || document.hidden || video.current.paused) return;
         const frame = cropFrame(video.current, guide.current, 1920);
         const pixels = frame?.getContext('2d')?.getImageData(0, 0, frame.width, frame.height);
         if (!frame || !pixels) continue;
         const score = focusScore(pixels);
-        if (!best || score > best.score) best = {frame,score};
+        if (focusHint(score)==='ready' && (!best || score > best.score)) best = {frame,score};
       }
-      if (!best) throw Error('No frame');
+      // Never sharpen a rejected image into a false pass.
+      if (!best) { reject(true);setAuto(false);return; }
       const {frame,score} = best;
+      const ctx=frame.getContext('2d')!;
+      ctx.putImageData(enhanceLabel(ctx.getImageData(0,0,frame.width,frame.height)),0,0);
       setShot({frame, preview: frame.toDataURL('image/jpeg', 0.94), quality: focusHint(score)});
-    } catch { setSaveError(true); }
-    finally { if (generation.current === id) setCapturing(false); }
+    } catch { setSaveError(true);setAuto(false); }
+    finally { lock.current=false;if (generation.current === id) setCapturing(false); }
   }
 
   useEffect(() => {
@@ -175,6 +202,12 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
   const primary = button + ' bg-[#830E50] text-white flex-1';
   const secondary = button + ' border border-[#EBC7DB] text-[#760D48]';
   const warning = status === 'soft' || status === 'dark';
+  const tips=[
+    say('Hold your phone steady','फ़ोन स्थिर रखें','फोन स्थिर ठेवा'),
+    say('Move farther if the lens cannot focus','फ़ोकस के लिए थोड़ा दूर जाएँ','फोकससाठी थोडे दूर जा'),
+    say('Move closer if the print is tiny','छोटे अक्षरों के लिए पास आएँ','अक्षरे लहान असल्यास जवळ या'),
+    say('Increase lighting and avoid glare','रोशनी बढ़ाएँ और चमक से बचें','प्रकाश वाढवा आणि चकाकी टाळा')
+  ];
   return createPortal(
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="capture-title"
       className="m-auto max-h-[100dvh] w-screen max-w-3xl overflow-y-auto sm:rounded-2xl bg-white text-[#24151e] backdrop:bg-black/75">
@@ -193,6 +226,7 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
             : saved.length ? say('Rotate the pack slightly. Repeat a few words from the last photo.', 'पैकेट थोड़ा घुमाएँ। पिछली फोटो के कुछ शब्द फिर से दिखाएँ।', 'पाकीट थोडे फिरवा. मागील फोटोतील काही शब्द पुन्हा दिसू द्या.')
             : say('Fill the frame with the ingredient list and allergy warnings. Only the area inside is saved.', 'सामग्री और एलर्जी की चेतावनी फ़्रेम में रखें। केवल अंदर का भाग सहेजा जाएगा।', 'घटक आणि अॅलर्जीच्या सूचना चौकटीत ठेवा. फक्त आतला भाग जतन होईल.')}</p>}
         {!shot && <div className="flex flex-wrap gap-2">
+          {!onBarcode&&!failed&&<label className={secondary}><input type="checkbox" checked={auto} disabled={capturing} onChange={e=>setAuto(e.target.checked)}/>{say('Auto-capture','ऑटो कैप्चर','ऑटो कॅप्चर')}</label>}
           {!failed && <button type="button" disabled={capturing} className={secondary} aria-pressed={mirrored}
             onClick={() => {mirrorChoices.current.set(device,!mirrored);setMirrored(!mirrored);}}>
             {say('Mirror preview','मिरर व्यू','मिरर दृश्य')} {mirrored && <Check size={16}/>}
@@ -207,7 +241,12 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
           <div ref={guide} className={'pointer-events-none absolute rounded-md outline-2 shadow-[0_0_0_100vmax_rgba(0,0,0,0.58)] ' +
             (onBarcode ? 'inset-x-[3%] inset-y-[18%] ' : back ? 'inset-x-[3%] inset-y-[7%] ' : 'inset-x-[4%] inset-y-[6%] ') +
             (warning ? 'outline-amber-300' : 'outline-white')} />
+          {warning&&<div className="pointer-events-none absolute inset-x-4 bottom-6 rounded-xl bg-black/80 p-3 text-center text-white">
+            {status==='dark'?tips[3]:say('Blurry image. Hold steady.','धुंधली तस्वीर। स्थिर रहें।','चित्र अस्पष्ट आहे. स्थिर राहा.')}
+            {tip>=0&&<p>{tips[tip]}</p>}
+          </div>}
         </div>
+        {rejected&&<p role="alert">{say('Photo rejected. Improve focus or lighting, then tap Capture to retake.','फ़ोकस या रोशनी सुधारकर फिर फोटो लें।','फोकस किंवा प्रकाश सुधारून पुन्हा फोटो घ्या.')}</p>}
         {shot && <img src={shot.preview} className="max-h-[44dvh] w-full rounded-xl bg-black object-contain" alt={heading} />}
         {(!failed || shot) && <p role="status" className={warning ? 'rounded-lg bg-amber-50 p-2 text-amber-900' : 'text-[#594452]'}>{hint}</p>}
         {saved.length > 0 && <div className="flex gap-2">
@@ -229,9 +268,9 @@ export function GuidedCamera({ slot, language, strings, onClose, onSave, onBarco
             <button type="button" className={secondary} onClick={() => setShot(undefined)}><RotateCcw size={16}/>{say('Retake', 'फिर लें', 'पुन्हा घ्या')}</button>
             {back && saved.length < 2 && !failed && <button type="button" className={secondary} onClick={() => { setSaved([...saved,shot]); setShot(undefined); }}>
               <Plus size={16}/>{say('Next angle', 'अगला कोण', 'पुढचा कोन')}</button>}
-          </> : !failed && <button type="button" disabled={!quality || capturing} onClick={capture} className={primary}><Camera size={18}/>{capturing ? say('Hold still…','स्थिर रहें…','स्थिर राहा…') : strings.capturePhoto}</button>}
+          </> : !failed && <button type="button" disabled={quality!=='ready' || capturing} onClick={capture} className={primary}><Camera size={18}/>{capturing ? say('Hold still…','स्थिर रहें…','स्थिर राहा…') : strings.capturePhoto}</button>}
           {(shot || saved.length > 0) && <button type="button" disabled={capturing} className={shot ? primary : secondary} onClick={save}><Check size={16}/>
-            {shot && warning ? say('Use anyway', 'फिर भी रखें', 'तरीही वापरा') : say('Use photos', 'फोटो रखें', 'फोटो वापरा')} ({saved.length + Number(!!shot)})</button>}
+            {say('Use photos', 'फोटो रखें', 'फोटो वापरा')} ({saved.length + Number(!!shot)})</button>}
         </div>
         {back && !failed && <p className="text-xs text-[#674f5f]">{say('For a curved label, take up to 3 overlapping photos in order. Check the combined text before confirming.', 'गोल पैकेट के लिए क्रम से 3 तक ओवरलैपिंग फोटो लें। पुष्टि से पहले पूरा पाठ जाँचें।', 'गोल पाकिटासाठी क्रमाने ३ पर्यंत एकमेकांवर येणारे फोटो घ्या. पुष्टीपूर्वी मजकूर तपासा.')}</p>}
       </div>

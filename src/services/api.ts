@@ -1,6 +1,6 @@
 import type { PaperTopic, Paper } from '../assistant/papers';
 import type { Plan } from '../assistant/intent';
-import type { NavSection } from '../types/ayurveda';
+import {filterReply,type Ticket} from '../assistant/chatPolicy';
 import { auth } from '../firebase';
 import type {
   AyurvedicConcept,
@@ -54,8 +54,10 @@ export const api = {
     fetchJson<{product: import('../utils/barcode').BarcodeProduct | null}>('/api/barcode/' + encodeURIComponent(code), {signal}, true),
   searchPapers: (topic:PaperTopic, signal:AbortSignal) =>
     fetchJson<{papers:Paper[]}>('/api/ahara/papers?topic='+encodeURIComponent(topic),{signal}),
-  interpretQuestion: (question:string, section:NavSection, language:Language, signal:AbortSignal, priorQuestions:string[] = []) =>
-    fetchJson<Plan>('/api/ahara/intent', {method:'POST', body:JSON.stringify({question,section,language,priorQuestions}),signal}, true),
+  interpretQuestion: async (ticket:Ticket,signal:AbortSignal) =>
+    filterReply(ticket,await fetchJson<Plan>('/api/ahara/intent', {method:'POST', body:JSON.stringify(ticket),signal}, true)),
+  chatFreeform: (query:string, language:Language, signal:AbortSignal) =>
+    fetchJson<Plan>('/api/ahara/chat', {method:'POST', body:JSON.stringify({query, language}), signal}, true),
   getCapabilities: () => fetchJson<SystemCapabilities>('/api/capabilities'),
   getSamples: () => fetchJson<{ samples: SampleProductPreset[] }>('/api/samples'),
   getGuestSampleDemo: (sampleId: string, lang: Language) =>

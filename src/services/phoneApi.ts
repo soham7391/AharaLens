@@ -2,7 +2,7 @@
 import type { OcrExtractionRequest, OcrExtractionResponse, SampleProductPreset, ScanAnalysisReport, ScanAnalysisRequest } from '../types/ayurveda';
 
 async function request<T>(path: string, payload?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch('/api/' + path, {
+  const res = await fetch((location.pathname==='/guest/phone.html'?'/guest/api/':'/api/') + path, {
     signal, method: payload ? 'POST' : 'GET',
     headers: {'Content-Type':'application/json', ...accessHeaders()}, body: JSON.stringify(payload),
   });

@@ -1,3 +1,8 @@
+import { interpretWithGroq, retrieveAharaKnowledge } from '../services/aharaGroqRag.ts';
+import { checkLabelClaim } from '../../src/utils/claimReview';
+import {plantName} from '../../src/data/plantNames';
+import {createOcrGate,OcrBusy} from '../services/ocrCapacity';
+import {ticketFor,parseTicket,filterReply,smallTalk} from '../../src/assistant/chatPolicy';
 import {researchPlan,parseReviews,selectReview} from '../services/abstractResearch.ts';
 import { searchQuotaGuard, citedAnswer, withTransientRetry, interpretQuestion } from '../services/aharaGemini.ts';
 import { retrievePapers } from '../services/pubmed.ts';
@@ -33,6 +38,7 @@ import { attachLabelLines } from '../services/labelLines.ts';
 import { extractIngredientsFromScan, readOcrEntries } from '../services/ocrService.ts';
 import { chooseFoodIdea } from '../services/foodAlternatives.ts';
 import { sourceCrop, assessFrame, mirrorByDefault, focusScore } from '../../src/components/scan/capture.ts';
+import {enhanceLabel,stabilityGate} from '../../src/components/scan/ocrCamera.ts';
 import { decodeBarcode } from '../../src/components/scan/decodeBarcode.ts';
 import { validBarcode } from '../../src/utils/barcode.ts';
 import { lookupProduct } from '../services/productLookup.ts';
@@ -157,6 +163,22 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main() {
+  await test('Plant references accept percentages and avoid assigning a species to blends',()=>{
+    assert.equal(plantName('CHICORY (6.4%)')?.botanical,'Cichorium intybus');
+    assert.equal(plantName('Garlic powder')?.sanskrit,'Lashuna');
+    assert.equal(plantName('Cocoa butter')?.sanskrit,undefined);
+    assert.equal(plantName('Coffee and chicory'),undefined);
+    assert.equal(plantName('May contain peanuts'),undefined);
+  });
+  await test('Claim review distinguishes added sugar, total sugar and absent evidence',()=>{
+    const panel={basis:'100g' as const,source:'manual' as const,values:{sugar:12,addedSugar:0}};
+    assert.equal(checkLabelClaim('No sugar added',panel).status,'consistent');
+    assert.equal(checkLabelClaim('Sugar-free',panel).status,'review');
+    assert.equal(checkLabelClaim('No added sugar',{basis:'serving',source:'photo',values:{sugar:5}}).status,'missing');
+    assert.equal(checkLabelClaim('Boosts immunity',panel).status,'unassessed');
+    assert.equal(checkLabelClaim('साखरमुक्त',panel).status,'review');
+    assert.equal(checkLabelClaim('शुगर फ्री').status,'missing');
+  });
   await test('Nutrition OCR preserves units and scales a single column to the serving', () => {
     const panel = checkPanel(parsePanel('Nutrition per 100 g\nServing size 25 g\nEnergy 400 kcal\nTotal sugars 28 g\nAdded sugar 20 g\nTotal fat 16 g\nSaturated fat 8 g\nSodium 400 mg\nProtein 10 g\nCarbohydrate 52 g'));
     assert.ok(panel);
@@ -269,8 +291,24 @@ async function main() {
       return assessFrame({width,height,data});
     }
     assert.equal(quality(() => 12), 'dark');
+    assert.equal(quality(() => 252), 'soft');
     assert.equal(quality(x => 140 + x / 2), 'soft');
     assert.equal(quality(x => x % 8 < 4 ? 255 : 0), 'ready');
+  });
+  await test('Auto capture waits for stability and resets after motion or stalled video',()=>{
+    const gate=stabilityGate(), a=new Uint8Array(768),b=a.map(()=>50);
+    assert.deepEqual([0,200,400,600,800,1000].map(t=>gate(t,a)),[false,false,false,false,false,true]);
+    assert.equal(gate(1200,b),false);
+    assert.equal(gate(2200,b),false);
+  });
+  await test('Label enhancement reduces small fluctuations and increases edge contrast',()=>{
+    const data=new Uint8ClampedArray(9*5*4);
+    for(let i=0;i<45;i++){data.fill(i%9<5?80:170,i*4,i*4+3);data[4*i+3]=255;}
+    data.fill(84,80,83);
+    enhanceLabel({data,width:9,height:5} as ImageData);
+    assert.ok(data[80]<84);
+    assert.ok(data[22*4]<80 && data[23*4]>170);
+    assert.equal(data[83],255);
   });
   await test('Coffee label has six explanations but only one classical match and three dietary flags', () => {
     const labels = ['SUGAR', 'MALTODEXTRIN', 'SOLUBLE COFFEE POWDER (15%)', 'CHICORY (6.4%)',
@@ -437,6 +475,66 @@ async function main() {
     assert.equal(chooseIndianVoice([hi,mr],'mr'), undefined);
   });
   const context = {language: 'en' as const, concepts: [], report: null, recent: [], signedIn: false};
+  await test('Maize starch is recognised without a classical identification',()=>{
+    for(const name of ['Maize Starch','cornstarch','Corn starch']){
+      const item=identifyIngredient(name);
+      assert.equal(item.category,'modern_additive');
+      assert.equal(item.canonicalId,null);
+    }
+    assert.notEqual(identifyIngredient('corn syrup').displayName,identifyIngredient('maize starch').displayName);
+  });
+  await test('Gemini OCR caps bursts, releases slots and pauses after provider quota errors',async()=>{
+    let now=0,calls=0;
+    const run=createOcrGate(()=>now);
+    const requests=Array.from({length:20},()=>run(async()=>++calls));
+    const settled=await Promise.allSettled(requests);
+    assert.equal(calls,2);
+    assert.equal(settled.filter(r=>r.status==='rejected'&&r.reason instanceof OcrBusy).length,18);
+    await assert.rejects(run(async()=>{throw Object.assign(Error(),{status:429});}),OcrBusy);
+    now=59999;
+    await assert.rejects(run(async()=>++calls),OcrBusy);
+    now=60000;
+    assert.equal(await run(async()=>++calls),3);
+  });
+  await test('Everyday food questions work with online help on and off and keep the coffee topic',async()=>{
+    const ctx={...context,signedIn:true};
+    let calls=0;
+    for(const online of [true,false]){
+      const answer=checkEvidence(await resolveQuestion('What will happen if i drink too much coffee?',ctx,
+        online?async()=>{calls++;throw Error()}:undefined),'en');
+      assert.match(answer.text,/caffeine.*sleep/i);
+      assert.ok(answer.sources?.[0].url.startsWith('https://www.fda.gov/'));
+      const next=await resolveQuestion('How much is too much?',{...ctx,...conversationContext([{answer}])});
+      assert.match(next.text,/400 mg/);
+    }
+    assert.equal(calls,0);
+    for(const q of ['Zyada coffee peene se kya hoga?','जास्त कॉफी प्यायली तर काय होईल?','ज्यादा कॉफी पीने से क्या होगा?'])
+      assert.equal((await resolveQuestion(q,ctx)).topic,'coffee');
+    assert.match((await resolveQuestion('What if I eat too much salt?',ctx)).text,/blood pressure/);
+    assert.match((await resolveQuestion('What happens if I eat too much sugar?',ctx)).text,/tooth decay/);
+  });
+  await test('Ahara responds to thanks without invoking a model or showing report actions',async()=>{
+    let calls=0;
+    for(const q of ['ok thanks','OK, thanks! 🙏','thank you','धन्यवाद','ठीक आहे','👍']){
+      const reply=await resolveQuestion(q,{...context,signedIn:true},async()=>{calls++;return {action:'summary',subject:''}});
+      assert.equal(reply.text,smallTalk(q,'en'));
+      assert.equal(reply.current,undefined);
+      assert.equal(reply.via,undefined);
+    }
+    assert.equal(calls,0);
+    assert.equal(smallTalk('Thanks, what is sugar?','en'),undefined);
+  });
+  await test('Chat permits fixed topics only and rejects unrelated report actions',()=>{
+    const ticket=ticketFor('Research on Ginger?', 'en')!;
+    assert.deepEqual(ticket,{mode:'research',topic:'ginger',language:'en'});
+    assert.deepEqual(parseTicket(ticket),ticket);
+    assert.equal(parseTicket({...ticket,priorQuestions:[]}),undefined);
+    assert.equal(parseTicket({...ticket,topic:'my private report'}),undefined);
+    assert.equal(ticketFor('Research on ginger for user@example.com','en'),undefined);
+    assert.throws(()=>filterReply(ticket,{action:'summary',subject:''}));
+    assert.throws(()=>filterReply(ticket,{action:'general',subject:'',answer:'Example',study:{food:'rice',pmid:'123'}}));
+    assert.equal(filterReply(ticket,{action:'general',subject:'',answer:'Example',study:{food:'ginger',pmid:'123'}}).study?.food,'ginger');
+  });
   await test('Marathi lessons never select English recordings and Indian voices respect saved choices', () => {
     const voices = [
       { name:'Device', lang:'hi-IN', voiceURI:'device', localService:true },
@@ -1102,16 +1200,18 @@ async function main() {
     assert.equal(summarizeMonth([], false).top.length, 0);
     assert.deepEqual(monthBounds(2026, 11), [new Date(2026, 11, 1), new Date(2027, 0, 1)]);
   });
-  await test('Mac voice variants support region, script and bare language tags without crossing languages',()=>{
+  await test('Only India-tagged voices including script and underscore variants are offered',()=>{
     const make=(lang:string,name:string)=>({lang,name,localService:true,voiceURI:''});
     const voices=[make('en_GB','Daniel'),make('hi-Deva-IN','Lekha (Enhanced)'),make('mr','Marathi'),
       make('en-US','Samantha (Premium)'),make('hi','Hindi'),make('mr_IN','Marathi (Enhanced)'),make('fr-FR','French')];
     assert.equal(defaultLessonVoice(voices,'hi'),voices[1]);
     assert.equal(defaultLessonVoice(voices,'mr'),voices[5]);
-    assert.equal(defaultLessonVoice(voices,'en'),voices[3]);
-    assert.equal(defaultLessonVoice([...voices,make('en-IN','Standard')],'en'),voices[3]);
+    assert.equal(defaultLessonVoice(voices,'en'),undefined);
+    assert.equal(defaultLessonVoice([...voices,make('en-IN','Standard')],'en')?.name,'Standard');
     assert.equal(voiceLocale(voices[0]),'en-GB');
-    assert.equal(indianVoices(voices,'en').length,2);
+    assert.equal(indianVoices(voices,'en').length,0);
+    assert.equal(indianVoices(voices,'hi').length,1);
+    assert.equal(indianVoices(voices,'mr').length,1);
     assert.equal(chooseIndianVoice([voices[1]],'mr'),undefined);
   });
   await test('Voice choices survive duplicate URIs, reload, changed ordering and missing voices',()=>{
@@ -1127,13 +1227,13 @@ async function main() {
     assert.equal(resolveVoiceSettings([basic],'en',saved.voiceId,1).selectedVoice,basic);
     assert.equal(resolveVoiceSettings([basic],'hi',saved.voiceId,1).selectedVoice,undefined);
   });
-  await test('Regional natural voices remain selectable and private fallback stays local',()=>{
+  await test('Non-Indian voices are excluded even for saved preferences and private fallback',()=>{
     const remote={voiceURI:'natural',lang:'en-AU',name:'Natural',localService:false};
     const device={voiceURI:'device',lang:'en-US',name:'Device',localService:true};
-    assert.equal(defaultLessonVoice([remote],'en'),remote);
-    assert.equal(chooseIndianVoice([remote,device],'en'),device);
+    assert.equal(defaultLessonVoice([remote],'en'),undefined);
+    assert.equal(chooseIndianVoice([remote,device],'en'),undefined);
     assert.equal(chooseIndianVoice([remote],'en'),undefined);
-    assert.equal(resolveVoiceSettings([remote,device],'en','device',1.2).selectedVoice,device);
+    assert.equal(resolveVoiceSettings([remote,device],'en','device',1.2).selectedVoice,undefined);
   });
   await test('Saved voice and speed apply before automatic choices across narration', () => {
     const voices = ['Neerja', 'Prabhat'].map(name => ({ name, voiceURI: name, lang: 'en-IN', localService: false }));
@@ -3350,6 +3450,98 @@ async function main() {
     assert.notEqual(userASanitized.uid, userBSanitized.uid);
     assert.deepEqual(userASanitized.declaredAllergies, ['peanut']);
     assert.deepEqual(userBSanitized.declaredAllergies, ['dairy']);
+  });
+
+  await test('12.1 Groq RAG intent handler grounds explain/cooking plans, falls back across models, and passes filterReply', async () => {
+    const ragHits = retrieveAharaKnowledge('Explain the food label ingredient lecithin');
+    assert.ok(ragHits.some((h) => h.doc.id === 'add_ins_322'));
+
+    const prevKey = process.env.GROQ_API_KEY;
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const seenModels: string[] = [];
+    try {
+      const explainTicket = ticketFor('What is lecithin?', 'en')!;
+      assert.ok(explainTicket);
+      const explainPlan = await interpretWithGroq({
+        question: 'Explain the food label ingredient lecithin',
+        section: 'learn',
+        language: 'en',
+        fetchImpl: async (_url, init) => {
+          const payload = JSON.parse(String(init?.body || '{}')) as { model: string; messages: { content: string }[] };
+          seenModels.push(payload.model);
+          assert.match(payload.messages[0].content, /Soy Lecithin/);
+          if (payload.model === 'openai/gpt-oss-120b') {
+            return new Response('rate limit', { status: 429 });
+          }
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      action: 'general',
+                      subject: '',
+                      answer: '**Soy Lecithin (INS 322)** is a common emulsifier made from soy or sunflower.',
+                    }),
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        },
+      });
+      assert.deepEqual(seenModels, ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']);
+      const filteredExplain = filterReply(explainTicket, explainPlan);
+      assert.equal(filteredExplain.action, 'general');
+      assert.ok(!filteredExplain.answer?.includes('**'));
+
+      const cookTicket = ticketFor('Give me a recipe for poha', 'en')!;
+      assert.ok(cookTicket);
+      const cookPlan = await interpretWithGroq({
+        question: 'Give me a recipe for poha',
+        section: 'learn',
+        language: 'en',
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      action: 'cooking',
+                      subject: '',
+                      answer: 'Serves 2 in 15 mins: 1. Rinse flattened rice. 2. Temper mustard seeds, onion, turmeric and toss.',
+                      ingredients: ['Flattened rice', 'Onion', 'Turmeric', 'Invalid123!'],
+                    }),
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ),
+      });
+      const filteredCook = filterReply(cookTicket, cookPlan);
+      assert.equal(filteredCook.action, 'cooking');
+      assert.deepEqual(filteredCook.ingredients, ['Flattened rice', 'Onion', 'Turmeric']);
+
+      assert.match(smallTalk('Heyy', 'en') || '', /understand about your food/i);
+      assert.match(smallTalk('Hii?', 'en') || '', /understand about your food/i);
+      let freeformCalls = 0;
+      const freeformReply = await resolveQuestion(
+        'Compare palm oil and sunflower oil',
+        { ...context, signedIn: true },
+        async () => {
+          freeformCalls++;
+          return { action: 'general', subject: '', answer: 'Palm oil is higher in saturated fat than sunflower oil.' };
+        }
+      );
+      assert.equal(freeformCalls, 1);
+      assert.match(freeformReply.text, /saturated fat/i);
+    } finally {
+      if (prevKey === undefined) delete process.env.GROQ_API_KEY;
+      else process.env.GROQ_API_KEY = prevKey;
+    }
   });
 
   console.log(`\nCompleted: ${passed} test(s) passed.`);

@@ -1,4 +1,6 @@
 import { followUpHistory } from './conversation';
+import {smallTalk,mentionedFood,ticketFor} from './chatPolicy';
+import {everyday} from './everyday';
 import { asksResearch, currentTopic, wantsSavedScans } from './routing';
 import { localCooking } from './cooking';
 import { boundaryAnswer } from './boundaries';
@@ -88,9 +90,13 @@ export function resolvePlan(plan: Plan, ctx: Context, fallback: Answer): Answer 
   }
 }
 
-export async function resolveQuestion(question:string, ctx:Context, interpret?:(history:string[],query:string)=>Promise<Plan>, history:string[]=[]): Promise<Answer> {
+export async function resolveQuestion(question:string, ctx:Context, interpret?:(history:string[],query:string)=>Promise<Plan|undefined>, history:string[]=[]): Promise<Answer> {
   const boundary = boundaryAnswer(question,ctx.language);
   if (boundary) return boundary;
+  const reply=smallTalk(question,ctx.language);
+  if(reply)return {text:reply,keepContext:true};
+  const foodAnswer=everyday(question,ctx);
+  if(foodAnswer)return foodAnswer;
   const local = answerQuestion(question,ctx);
   const cooking = (local.recipe !== undefined || local.unmatched) && /recipe|how (?:to|do|can)|make|cook|prepare|बन|रेसिपी|पाककृती|कृती/i.test(question);
   const standard = cooking && !/without|free of|allerg|avoid|vegan|jain|बिना|विना|नको/i.test(question) ? localCooking(question,ctx.language) : undefined;
@@ -105,11 +111,24 @@ export async function resolveQuestion(question:string, ctx:Context, interpret?:(
   const prior = followUpHistory(question,history);
   const continuation = prior.length>0 && !local.personal && !local.current && !local.sources && !local.reports && !local.openProfile && !local.topic;
   const generalHelp = research || continuation || search || local.unmatched || cooking || generalHistory || broadQuestion;
+  if((!interpret || !ctx.signedIn) && local.unmatched&&!cooking&&!research&&!search&&!ticketFor(question,ctx.language)){
+    const food=mentionedFood(question);
+    if(food)return {topic:food,text:{
+      en:`I’m not sure which part of your question about ${food} to answer. Are you asking about its use in food, the label, or research?`,
+      hi:`${food} के बारे में क्या जानना चाहेंगे — उपयोग, लेबल या शोध?`,
+      mr:`${food} बद्दल काय जाणून घ्यायचं आहे — उपयोग, लेबल की संशोधन?`
+    }[ctx.language]};
+  }
   if (!generalHelp || !ctx.signedIn || !interpret) return fallback;
   try {
     const short = /^(?:what does (?:the )?research say|research|studies|evidence|संशोधन|शोध)[?.!। ]*$/i.test(question.trim());
     const query = research && short && ctx.topic && /^[a-z -]{2,50}$/i.test(ctx.topic) ? 'Research on '+ctx.topic : question;
     const plan = await interpret(continuation && !search && !research ? prior : [],query);
+    if(!plan)return fallback.unmatched ? {keepContext:true,text:{
+      en:'I can help with ingredients, food labels and Ayurveda. Try “What is added sugar?” or “Explain my report”.',
+      hi:'मैं सामग्री, लेबल और आयुर्वेद समझा सकती हूँ। पूछें “मेरी रिपोर्ट समझाओ”।',
+      mr:'मी घटक, लेबल आणि आयुर्वेद समजावून सांगू शकते. “माझा अहवाल समजावून सांग” असे विचारा.'
+    }[ctx.language]} : fallback;
     if (research) {
       if(plan.action==='clarify') return {topic:local.topic,text:{en:'I couldn’t confirm a matching human review. Try one ingredient and its form.',hi:'मनुष्यों पर हुई समीक्षा की पुष्टि नहीं हुई। एक सामग्री और उसका रूप लिखें।',mr:'मानवी अभ्यासांचा जुळणारा आढावा मिळाला नाही. एक घटक आणि त्याचं रूप लिहा.'}[ctx.language]};
       if(plan.action!=='general'||!plan.study||!/^[1-9]\d{0,8}$/.test(plan.study.pmid)) throw Error('Missing study');

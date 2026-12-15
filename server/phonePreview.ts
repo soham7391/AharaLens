@@ -10,7 +10,7 @@ import { runAnalysisPipeline } from './app.ts';
 
 // Dedicated listener. Never mount the main application's authenticated routes here.
 export function createPhonePreview(origin: string, key: string) {
-  const localGateway = origin === 'http://127.0.0.1:48638';
+  const localGateway = origin === 'http://127.0.0.1:48638' || origin === 'http://127.0.0.1:4180';
   if ((!localGateway && !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) || !/^[a-f0-9]{64}$/.test(key)) {
     throw Error('Invalid team preview configuration');
   }
@@ -35,9 +35,9 @@ export function createPhonePreview(origin: string, key: string) {
     <p id="info">Opening your invitation…</p>
     <script>
       const token=location.hash.slice(1);
-      history.replaceState(null,'','/');
-      fetch('/invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
-        .then(r=>{if(r.ok)location.replace('/phone.html');else document.getElementById('info').textContent='Open your full private invitation link.'})
+      history.replaceState(null,'',location.pathname);
+      fetch('./invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
+        .then(r=>{if(r.ok)location.replace('./phone.html');else document.getElementById('info').textContent='Open your full private invitation link.'})
         .catch(()=>document.getElementById('info').textContent='Could not connect. Reopen the invitation link.');
     </script></body></html>`));
   app.post('/invite', express.json({limit:'1kb'}), (req,res) => {

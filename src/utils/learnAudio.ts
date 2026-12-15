@@ -7,7 +7,7 @@ import type {
 } from '../types/ayurveda.ts';
 
 import { speechText } from './speechText.ts';
-import { voiceLocale } from './indianVoice.ts';
+import { matchesIndianLocale, voiceLocale } from './indianVoice.ts';
 export type LearnAudioPlaybackStatus = 'stopped' | 'playing' | 'paused';
 
 export interface LearnAudioPlaybackState {
@@ -161,7 +161,7 @@ export class LearnAudioController {
 
   async play(conceptId: string, language: Language, voice?: SpeechSynthesisVoice, rate = 1): Promise<void> {
     const asset = getConceptAudioAsset(conceptId, language, this.manifest);
-    if (voice && asset?.script) {
+    if (voice && matchesIndianLocale(voice,language) && asset?.script) {
       if (this.speech && this.state.activeConceptId === conceptId &&
           this.state.activeLanguage === language && this.state.status === 'paused') {
         window.speechSynthesis.resume();

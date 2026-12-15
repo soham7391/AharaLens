@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { withTransientRetry } from './aharaGemini.ts';
+import {OcrBusy,runGeminiOcr} from './ocrCapacity.ts';
 import { SAMPLE_PRODUCT_PRESETS } from '../data/sampleProducts.ts';
 import type {
   EditableIngredient,
@@ -125,7 +126,7 @@ async function extractWithGeminiVision(
   if (parts.length <= 1) return null;
 
   const model = process.env.GEMINI_OCR_MODEL?.trim() || 'gemini-2.5-flash';
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey,httpOptions:{timeout:25000,retryOptions:{attempts:1}} });
 
   const response = await withTransientRetry(() => ai.models.generateContent({
     model,
@@ -259,13 +260,15 @@ export async function extractIngredientsFromScan(
 
   // 2b. Gemini Vision OCR Adapter (when GEMINI_API_KEY is configured on server)
   let geminiOcrFailed = false;
+  let busy=false;
   if (process.env.GEMINI_API_KEY?.trim() && (request.backImageBase64 || request.frontImageBase64)) {
     try {
-      const geminiResult = await extractWithGeminiVision(request);
+      const geminiResult = await runGeminiOcr(()=>extractWithGeminiVision(request));
       if (geminiResult) return geminiResult;
     } catch (error) {
       geminiOcrFailed = true;
-      console.warn('Gemini Vision OCR failed, falling back:', error);
+      busy=error instanceof OcrBusy;
+      console.warn(busy?'OCR capacity unavailable':'Gemini Vision OCR failed');
     }
   }
 
@@ -300,17 +303,17 @@ export async function extractIngredientsFromScan(
     return {
       mode: 'demo',
       detectedProductName: request.productNameHint?.trim() || 'Uploaded Food Label',
-      rawExtractedText: geminiOcrFailed
+      rawExtractedText: busy?'':geminiOcrFailed
         ? 'Gemini Vision OCR could not extract text from the uploaded image (check GEMINI_API_KEY, quota, or image clarity). Please enter or paste the ingredient list below to continue.'
         : 'Development/Demo Mode: External OCR engine (OCR_SERVICE_URL / GEMINI_API_KEY) is not connected. Your label image has been attached for visual reference—please enter or paste the ingredient list below to continue.',
       ingredients: demoFallbackList,
       warnings: [
-        geminiOcrFailed
+        busy?'Photo reading is busy or at its quota. Use the barcode or paste the ingredient list now. No need to retake the photo.':geminiOcrFailed
           ? 'The image could not be read. Retry with a clear photo of the ingredient panel or enter the label text below.'
           : 'External OCR service is not connected in Development/Demo Mode. Refer to your uploaded label preview and add or paste the ingredients below before confirming.',
       ],
       warningsHi: [
-        geminiOcrFailed
+        busy?'फोटो सेवा व्यस्त है या सीमा पूरी हो गई है। बारकोड इस्तेमाल करें या सामग्री लिखें।':geminiOcrFailed
           ? 'तस्वीर पढ़ी नहीं जा सकी। सामग्री सूची की साफ़ तस्वीर लें या नीचे सामग्री लिखें।'
           : 'डेमो मोड में बाहरी OCR सेवा जुड़ी नहीं है। कृपया अपलोड किए गए लेबल को देखकर नीचे सामग्री दर्ज करें या पेस्ट करें।',
       ],

@@ -18,18 +18,21 @@ export function voiceQuality(v:Voice) {
   return '';
 }
 
+export function matchesIndianLocale(v:Voice,language:Language){
+  const match=/^(en|hi|mr)(?:-[a-z]{4})?-in(?:-|$)/.exec(voiceLocale(v).toLowerCase());
+  return match?.[1]===language;
+}
+
 function rank(v:Voice) {
-  const locale=voiceLocale(v).toLowerCase();
-  const indian=/^(en|hi|mr)(-[a-z]{4})?-in(?:-|$)/.test(locale);
   const quality=voiceQuality(v);
   const preferred=/\bNeerja\b/i.test(v.name)?3:/\bPrabhat\b|Aarohi|आरोही|Manohar|मनोहर|Swara|स्वरा|Madhur|मधुर/i.test(v.name)?2:0;
-  return (quality?40:0)+(indian?20:0)+(v.localService?6:0)+(quality==='Premium'?2:0)+preferred+(v.default?1:0);
+  return (quality?40:0)+(v.localService?6:0)+(quality==='Premium'?2:0)+preferred+(v.default?1:0);
 }
 
 export function indianVoices<T extends Voice>(voices:T[],language:Language):T[] {
   const seen=new Set<string>();
   return voices.filter(v=>{
-    if (voiceLocale(v).split('-')[0].toLowerCase()!==language) return false;
+    if (!matchesIndianLocale(v,language)) return false;
     const id=voiceKey(v);
     if (seen.has(id)) return false;
     seen.add(id);

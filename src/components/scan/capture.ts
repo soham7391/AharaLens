@@ -15,15 +15,15 @@ export function sourceCrop(source: Size, video: Box, guide: Box) {
   };
 }
 
-export function cropFrame(video: HTMLVideoElement, guide: HTMLElement, maxSide: number) {
+export function cropFrame(video: HTMLVideoElement, guide: HTMLElement, maxSide: number, reusable?: HTMLCanvasElement) {
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight || !guide.clientWidth) return;
   const crop = sourceCrop({width: video.videoWidth, height: video.videoHeight},
     video.getBoundingClientRect(), guide.getBoundingClientRect());
   const ratio = Math.min(1, maxSide / Math.max(crop.width, crop.height));
-  const frame = document.createElement('canvas');
-  frame.width = Math.round(crop.width * ratio);
-  frame.height = Math.round(crop.height * ratio);
-  const ctx = frame.getContext('2d');
+  const frame = reusable ?? document.createElement('canvas');
+  if(frame.width!==Math.round(crop.width*ratio))frame.width=Math.round(crop.width*ratio);
+  if(frame.height!==Math.round(crop.height*ratio))frame.height=Math.round(crop.height*ratio);
+  const ctx = frame.getContext('2d',{willReadFrequently:true});
   if (!ctx || !frame.width || !frame.height) return;
   ctx.drawImage(video, crop.left, crop.top, crop.width, crop.height, 0, 0, frame.width, frame.height);
   return frame;
@@ -46,18 +46,23 @@ export function focusScore({data, width, height}: Pixels) {
     gray[i] = (data[p] * 77 + data[p + 1] * 150 + data[p + 2] * 29) >> 8;
     light += gray[i];
   }
-  if (light < gray.length * 32) return -1;
-  let energy = 0;
+  if (light < gray.length * 48) return -1;
+  if (light > gray.length * 247) return 0;
+  let energy = 0, sum = 0, intensity=0, squared=0;
   const dx = Math.max(1, Math.floor(width * .12));
   const dy = Math.max(1, Math.floor(height * .2));
   for (let y = dy; y < height - dy; y++) {
     for (let x = dx; x < width - dx; x++) {
       const i = y * width + x;
       const edge = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - width] - gray[i + width];
-      if (Math.abs(edge) > 24) energy += edge * edge;
+      intensity+=gray[i];squared+=gray[i]*gray[i];
+      if (Math.abs(edge) > 24) {energy += edge * edge;sum+=edge;}
     }
   }
-  return energy / Math.max(1,(width - 2*dx) * (height - 2*dy));
+  const count=Math.max(1,(width-2*dx)*(height-2*dy));
+  // Noise on a plain surface can produce high Laplacian energy without text.
+  if(squared/count-(intensity/count)**2<64)return 0;
+  return energy/count-(sum/count)**2;
 }
 
 export function focusHint(score: number) {

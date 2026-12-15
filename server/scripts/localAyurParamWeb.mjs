@@ -7,10 +7,12 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
 const root = resolve('.local-ayurparam');
+const demo = process.argv.includes('--demo');
+const share = process.argv.includes('--share');
 const evaluate = process.argv.includes('--evaluate');
 const preview = process.argv.includes('--private-preview');
 if (!evaluate) {
-  const address = 'http://127.0.0.1:' + (preview ? 4173 : process.env.PORT || 3001);
+  const address = 'http://127.0.0.1:' + (share ? 48649 : demo ? 4180 : preview ? 4173 : process.env.PORT || 3001);
   const existing = await fetch(address + '/api/capabilities', {
     signal: AbortSignal.timeout(3000), redirect: 'manual',
   }).catch(() => null);
@@ -94,7 +96,7 @@ process.on('exit', () => {child?.kill(); browser?.kill();});
 process.on('SIGINT', () => process.exit(130));
 process.on('SIGTERM', () => process.exit(143));
 browser = spawn(chrome, ['--headless','--no-first-run','--disable-background-networking',
-  '--user-data-dir=' + resolve(root, evaluate ? 'browser-eval' : preview ? 'browser-preview' : 'browser-dev'),base], {windowsHide:true,stdio:'ignore'});
+  '--user-data-dir=' + resolve(root, share ? 'browser-share' : demo ? 'browser-demo' : evaluate ? 'browser-eval' : preview ? 'browser-preview' : 'browser-dev'),base], {windowsHide:true,stdio:'ignore'});
 browser.on('exit', code => {
   console.error(code === 21
     ? 'Inference browser exited 21. Check for another AyurParam launcher using the same profile or still starting up.'
@@ -106,7 +108,7 @@ const timer = setTimeout(() => {console.error('Model startup timed out');process
 await ready;
 clearTimeout(timer);
 console.log('Local AyurParam ready');
-const args = evaluate ? ['server/scripts/evaluate.ts','--live'] : ['server.ts', ...(preview ? ['--private-preview'] : [])];
+const args = share ? ['server/scripts/share.ts'] : demo ? ['server/scripts/demo.ts'] : evaluate ? ['server/scripts/evaluate.ts','--live'] : ['server.ts', ...(preview ? ['--private-preview'] : [])];
 child = spawn(process.execPath,['--import','tsx',...args],{windowsHide:true,stdio:'inherit',
   env:{...process.env,NODE_ENV:preview ? 'production' : 'development',PORT:process.env.PORT || '3001',
     AYURPARAM_MODE:'live',AYURPARAM_API_FORMAT:'llama-completion',AYURPARAM_API_KEY:'',

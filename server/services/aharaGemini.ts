@@ -1,3 +1,4 @@
+import { interpretWithGroq } from './aharaGroqRag.ts';
 import {researchPlan} from './abstractResearch.ts';
 import { asksResearch, currentTopic, searchLink } from '../../src/assistant/routing.ts';
 import type { GroundingMetadata } from '@google/genai';
@@ -49,10 +50,14 @@ const searchWithQuota=searchQuotaGuard();
 export async function interpretQuestion(question:string, section:string, language:string, priorQuestions:string[] = []) {
   if (privateOrUnsafe(question) || priorQuestions.some(privateOrUnsafe)) return validatePlan({action:'decline',subject:''});
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) throw Error('Gemini unavailable');
-  const ai = new GoogleGenAI({apiKey, httpOptions:{timeout:12000,retryOptions:{attempts:1}}});
-  if (asksResearch(question)) return researchPlan(ai,process.env.GEMINI_CHAT_MODEL?.trim() || 'gemini-3.5-flash-lite',question,language);
-  if (currentTopic(question)) {
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+
+  if (apiKey && asksResearch(question)) {
+    const ai = new GoogleGenAI({apiKey, httpOptions:{timeout:12000,retryOptions:{attempts:1}}});
+    return researchPlan(ai,process.env.GEMINI_CHAT_MODEL?.trim() || 'gemini-3.5-flash-lite',question,language);
+  }
+  if (apiKey && currentTopic(question)) {
+    const ai = new GoogleGenAI({apiKey, httpOptions:{timeout:12000,retryOptions:{attempts:1}}});
     const official = /fssai|एफएसएसए|food safety and standards authority/i.test(question);
     const result = await searchWithQuota(()=>ai.models.generateContent({
       model:process.env.GEMINI_CHAT_MODEL?.trim() || 'gemini-3.5-flash-lite',
@@ -62,6 +67,21 @@ export async function interpretQuestion(question:string, section:string, languag
     }));
     return citedAnswer(result.candidates?.[0]?.groundingMetadata,official);
   }
+
+  let groqError: unknown;
+  if (groqKey && !asksResearch(question) && !currentTopic(question)) {
+    try {
+      return await interpretWithGroq({ question, section, language, priorQuestions });
+    } catch (error) {
+      groqError = error;
+    }
+  }
+
+  if (!apiKey) {
+    if (groqError) throw groqError;
+    throw Error('Chat unavailable');
+  }
+  const ai = new GoogleGenAI({apiKey, httpOptions:{timeout:12000,retryOptions:{attempts:1}}});
   const signal = AbortSignal.timeout(25000);
   const response = await withTransientRetry(()=>ai.models.generateContent({
     model: process.env.GEMINI_CHAT_MODEL?.trim() || 'gemini-3.5-flash-lite',

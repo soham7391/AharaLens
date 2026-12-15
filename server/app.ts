@@ -1,6 +1,10 @@
 import { isPaperTopic } from '../src/assistant/papers.ts';
 import { searchPapers } from './services/pubmed.ts';
 import { interpretQuestion, makeChatLimiter } from './services/aharaGemini.ts';
+import { interpretWithGroq } from './services/aharaGroqRag.ts';
+import { privateOrUnsafe } from '../src/assistant/boundaries.ts';
+import { validatePlan } from '../src/assistant/intent.ts';
+import {filterReply,parseTicket,promptFor} from '../src/assistant/chatPolicy.ts';
 import crypto from 'node:crypto';
 import { attachLabelLines } from './services/labelLines.ts';
 import { chooseFoodIdea } from './services/foodAlternatives.ts';
@@ -272,19 +276,45 @@ export function createApiApp(): express.Express {
   });
   const allowChat = makeChatLimiter();
   app.post('/api/ahara/intent', requireFirebaseAuth, express.json({limit:'4kb'}), async (req: AuthenticatedRequest,res) => {
-    const {question,section,language,priorQuestions=[]} = req.body ?? {};
-    if (!Array.isArray(priorQuestions) || priorQuestions.length>2 ||
-        priorQuestions.some(q=>typeof q!=='string'||q.length>300) || typeof question !== 'string' || !question.trim() || question.length > 500 ||
-        !['home','profile','scan','results','learn'].includes(section) || !['en','hi','mr'].includes(language)) {
+    const ticket=parseTicket(req.body);
+    if (!ticket) {
       return res.status(400).json({error:'Invalid question'});
     }
-    if (!process.env.GEMINI_API_KEY?.trim()) return res.status(503).json({error:'Chat unavailable'});
+    if (!process.env.GROQ_API_KEY?.trim() && !process.env.GEMINI_API_KEY?.trim()) return res.status(503).json({error:'Chat unavailable'});
     if (!allowChat(req.authUser!.uid)) return res.status(429).json({error:'Try again later'});
     res.set('Cache-Control','no-store');
     try {
-      return res.json(await interpretQuestion(question.trim(),section,language,priorQuestions));
+      return res.json(filterReply(ticket,await interpretQuestion(promptFor(ticket),'learn',ticket.language)));
     } catch (error) {
       if ((error as {status?:number})?.status===429) return res.status(429).json({error:"Assistant request limit reached"});
+      return res.status(503).json({error:'Chat unavailable'});
+    }
+  });
+  app.post('/api/ahara/chat', requireFirebaseAuth, express.json({limit:'4kb'}), async (req: AuthenticatedRequest, res) => {
+    const rawQuery = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    const lang: Language = req.body?.language === 'mr' ? 'mr' : req.body?.language === 'hi' ? 'hi' : 'en';
+    if (!rawQuery || rawQuery.length > 1200) {
+      return res.status(400).json({error:'Invalid question'});
+    }
+    if (privateOrUnsafe(rawQuery)) {
+      return res.json(validatePlan({action:'decline',subject:''}));
+    }
+    if (!process.env.GROQ_API_KEY?.trim() && !process.env.GEMINI_API_KEY?.trim()) {
+      return res.status(503).json({error:'Chat unavailable'});
+    }
+    if (!allowChat(req.authUser!.uid)) return res.status(429).json({error:'Try again later'});
+    res.set('Cache-Control','no-store');
+    try {
+      const plan = process.env.GROQ_API_KEY?.trim()
+        ? await interpretWithGroq({question:rawQuery,section:'chat',language:lang,freeform:true})
+        : await interpretQuestion(rawQuery,'chat',lang);
+      const clean = validatePlan(plan);
+      if (clean.answer && (privateOrUnsafe(clean.answer) || /\b(?:your (?:report|profile|scan)|guaranteed|cures?|diagnosis|dosage)\b/i.test(clean.answer))) {
+        return res.json(validatePlan({action:'decline',subject:''}));
+      }
+      return res.json(clean);
+    } catch (error) {
+      if ((error as {status?:number})?.status===429) return res.status(429).json({error:'Assistant request limit reached'});
       return res.status(503).json({error:'Chat unavailable'});
     }
   });
@@ -295,7 +325,7 @@ export function createApiApp(): express.Express {
     const ayurStatus = getAyurParamConfigStatus();
     const semanticStatus = semanticVerifier.getStatus();
     const capabilities: SystemCapabilities = {
-      chatConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      chatConfigured: Boolean(process.env.GROQ_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim()),
       modelName: ayurStatus.modelName,
       ayurParamConfigured: ayurStatus.configured,
       ayurParamMode: ayurStatus.mode,

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { speechText } from '../../utils/speechText';
-import { chooseIndianVoice, voiceKey, voiceLocale } from '../../utils/indianVoice';
+import { chooseIndianVoice, matchesIndianLocale, voiceKey, voiceLocale } from '../../utils/indianVoice';
 import { useLessonVoice } from '../../utils/useLessonVoice';
 import { learnNarration } from '../../data/learnNarration';
 import { items, questionChoices } from '../../data/prakriti';
@@ -23,7 +23,7 @@ export function IndianVoiceButton({ language, text, beforePlay, conceptId, selec
   language: Language; beforePlay?: () => void; preview?: boolean; personal?: boolean;
 }) {
   const preferences = useLessonVoice(language);
-  const active = selectedVoice ?? preferences.selectedVoice;
+  const active = selectedVoice && matchesIndianLocale(selectedVoice,language) ? selectedVoice : preferences.selectedVoice;
   const speed = rate ?? preferences.rate;
   const owned = useRef<SpeechSynthesisUtterance | null>(null);
   const prompt = question === undefined ? undefined : items[question]?.[language];

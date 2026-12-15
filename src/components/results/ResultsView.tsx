@@ -23,6 +23,7 @@ import { validateSafeHttpUrl } from '../../utils/evidencePassport';
 import { AnalysisSummarySection } from './AnalysisSummarySection';
 import { ReportExport } from './ReportExport';
 import { NutritionDashboard } from './NutritionDashboard';
+import { ClaimReview } from './ClaimReview';
 import { alternativeText } from '../../data/foodAlternatives';
 import { productUrl } from '../../utils/barcode';
 import { IndianVoiceButton } from '../common/IndianVoiceButton';
@@ -218,6 +219,7 @@ export function ResultsView({
         </p>}
         {report.nutrition && <NutritionDashboard panel={report.nutrition} language={language} child={report.pediatricRestricted}/>}
         <AnalysisSummarySection report={report} language={language} strings={strings} />
+        <ClaimReview key={report.id} report={report} language={language}/>
         <details className="rounded-2xl bg-[#FAF5F8] border border-[#EBC7DB] p-4 text-sm text-[#4A3542]">
           <summary className="cursor-pointer font-semibold text-[#6D0B42]">
             {language === 'mr' ? 'स्कॅन कसा तपासला?' : isHi ? 'विश्लेषण कैसे हुआ' : 'How this scan was analysed'}

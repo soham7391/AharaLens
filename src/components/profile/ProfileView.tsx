@@ -417,9 +417,9 @@ export function ProfileView({
             </button>
           </div>
           <p className="text-xs" role="status">{languages.map(code=>names[code]+' ('+voices[code].options.length+')').join(' · ')}</p>
-          <p className="text-xs">{language==='mr'?'ब्राउझरने उपलब्ध केलेले आवाज येथे दिसतात. Mac वर Accessibility मधून आवाज डाउनलोड करून पुन्हा शोधा.':
-            isHi?'यहाँ ब्राउज़र में उपलब्ध आवाज़ें दिखाई देती हैं। Mac पर Accessibility में आवाज़ डाउनलोड करके फिर खोजें।':
-            'Only voices available to this browser appear here. On Mac, download voices under System Settings → Accessibility → Read & Speak → System voice, then refresh voices.'}</p>
+          <p className="text-xs">{language==='mr'?'फक्त भारतासाठीचे आवाज दिसतात. आवाज उपलब्ध नसल्यास डिव्हाइसवर भारतीय आवाज डाउनलोड करून पुन्हा शोधा.':
+            isHi?'केवल भारत के लिए उपलब्ध आवाज़ें दिखती हैं। ज़रूरत हो तो डिवाइस पर भारतीय आवाज़ डाउनलोड करके फिर खोजें।':
+            'Only India-region voices appear here. If none are available, install an Indian voice on your device and refresh voices.'}</p>
         </section>
 
       {/* 4. Previously Assessed Prakriti (Optional, Non-Diagnostic) */}

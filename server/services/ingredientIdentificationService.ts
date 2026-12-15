@@ -218,6 +218,12 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
     dietaryFlags: { containsCaffeine: 'unknown' },
   },
   {
+    canonicalId:null,
+    patterns:[/^(?:neem|nimba|azadirachta indica|नीम|निम्ब|कडुनिंब)$/i],
+    displayName:'Neem', displayNameHi:'नीम', botanicalName:'Azadirachta indica',
+    sanskritName:'Nimba', sanskritNameHi:'निम्ब', category:'botanical_spice',
+  },
+  {
     canonicalId: null,
     patterns: [/^rose\s+water$/i, /^गुलाब जल$/],
     displayName: 'Rose water', displayNameHi: 'गुलाब जल',
@@ -665,6 +671,14 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
     dietaryFlags: { highSodium: 'yes' },
   },
   // Modern industrial additives (explicitly no classical Ayurvedic entry)
+  {
+    canonicalId: null,
+    patterns: [/^(?:maize\s+starch|corn\s*starch|मकई का स्टार्च|मक्याचा स्टार्च)\.?$/i],
+    displayName: 'Maize starch (cornstarch)',
+    displayNameHi: 'मकई का स्टार्च',
+    category: 'modern_additive',
+    dietaryFlags: { vegan:'unknown', vegetarian:'unknown', jainFriendly:'unknown' },
+  },
   {
     canonicalId: null,
     patterns: [/\bmaltodextrin\b/i],

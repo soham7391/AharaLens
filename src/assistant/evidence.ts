@@ -5,7 +5,8 @@ import type { Language } from '../types/ayurveda';
 
 const culinary = new Set(['www.vegrecipesofindia.com','www.archanaskitchen.com','food.ndtv.com']);
 const educational = new Set(['www.cisa.gov','www.ncbi.nlm.nih.gov','www.nccih.nih.gov','sa.wikisource.org',
-  'extension.illinois.edu','www.fao.org','www.fda.gov','www.accessdata.fda.gov','www.who.int']);
+  'extension.illinois.edu','www.fao.org','www.fda.gov','www.accessdata.fda.gov','www.who.int',
+  'www.law.cornell.edu','eur-lex.europa.eu']);
 
 function supportedSource(source: NonNullable<Answer['sources']>[number], recipe: boolean) {
   try {
