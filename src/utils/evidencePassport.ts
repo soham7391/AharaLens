@@ -9,7 +9,18 @@ import type {
   PropertyEvidenceStatus,
   ScanAnalysisReport,
   SeasonalContext,
+  Language,
 } from '../types/ayurveda.ts';
+
+export function withheldExplanation(categories: AyurParamIngredientInsight['withheldCategories'], language: Language) {
+  const messages = {
+    profile: { en: 'A statement was hidden because it matched an allergy or dietary restriction in your profile.', hi: 'आपकी एलर्जी या आहार संबंधी पसंद के कारण एक कथन नहीं दिखाया गया।', mr: 'तुमच्या अॅलर्जी किंवा आहाराच्या निर्बंधांमुळे विधान दाखवले नाही.' },
+    medical: { en: 'A medical claim was hidden by the safety check.', hi: 'सुरक्षा जाँच ने एक चिकित्सकीय दावा रोक दिया।', mr: 'सुरक्षा तपासणीमुळे वैद्यकीय दावा दाखवला नाही.' },
+    citation: { en: 'A statement was hidden because its source was missing or did not match.', hi: 'संदर्भ नहीं मिला या मेल नहीं खाया, इसलिए कथन रोक दिया गया।', mr: 'संदर्भ सापडला नाही किंवा जुळला नाही म्हणून विधान दाखवले नाही.' },
+  };
+  return categories?.map(c => messages[c]?.[language]).filter(Boolean).join(' ') ||
+    { en: 'Statement withheld. This report did not record the reason.', hi: 'कथन रोका गया। कारण दर्ज नहीं है।', mr: 'विधान दाखवले नाही. कारणाची नोंद नाही.' }[language];
+}
 
 export const DRAVYAGUNA_PROPERTY_KEYS: DravyagunaPropertyKey[] = [
   'rasa',
@@ -125,11 +136,11 @@ export function derivePropertyEvidenceMap(
         citations: [],
         missingReason:
           insight.evidenceStatus === 'withheld-unverified'
-            ? 'Claims could not be grounded to valid evidence IDs and were withheld.'
+            ? 'Statements were withheld after source or safety checks.'
             : 'No verified classical reference entry is available for this property.',
         missingReasonHi:
           insight.evidenceStatus === 'withheld-unverified'
-            ? 'वैध स्रोत ID के अभाव में इस गुण के दावे रोक दिए गए हैं।'
+            ? 'स्रोत या सुरक्षा जाँच के बाद कथन रोके गए।'
             : 'इस गुण के लिए कोई सत्यापित शास्त्रीय संदर्भ उपलब्ध नहीं है।',
       };
     } else {
@@ -175,7 +186,7 @@ export function deriveAnalysisSummaryOverview(params: {
   ingredientInsights: AyurParamIngredientInsight[];
   alerts: AllergyDietaryAlert[];
   seasonalContext: SeasonalContext;
-  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  sourceType: ScanAnalysisReport['sourceType'];
   ocrMode?: 'live' | 'demo';
   ocrWarnings?: string[];
   ocrWarningsHi?: string[];
@@ -239,18 +250,9 @@ export function deriveAnalysisSummaryOverview(params: {
       `${unrecognizedCount} पुष्ट घटक किसी ज्ञात सामग्री या योजक प्रविष्टि से मेल नहीं खा सके।`
     );
   }
-  const withheldTotal = nonCrossContact.reduce((sum, i) => sum + (i.withheldClaimsCount || 0), 0);
-  if (withheldTotal > 0) {
-    uncertaintiesEn.push(
-      `${withheldTotal} model-generated statement(s) lacked valid evidence IDs and were withheld.`
-    );
-    uncertaintiesHi.push(
-      `${withheldTotal} मॉडल कथन वैध स्रोत ID के अभाव में रोक दिए गए।`
-    );
-  }
 
   const ocrModeUsed: AnalysisSummaryOverview['ocrModeUsed'] =
-    sourceType === 'sample_preset'
+    sourceType === 'barcode' ? 'barcode' : sourceType === 'sample_preset'
       ? 'sample'
       : sourceType === 'manual_entry'
       ? 'manual'

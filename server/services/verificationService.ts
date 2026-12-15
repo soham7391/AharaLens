@@ -1,4 +1,5 @@
 import type { ClassicalDravyaRecord } from '../data/classicalCorpus.ts';
+import { withheldExplanation } from '../../src/utils/evidencePassport.ts';
 import type {
   AyurParamIngredientInsight,
   ClassicalCitation,
@@ -123,6 +124,7 @@ function verifyStructuredClaim(
       claimType: claim.claimType,
       verificationStatus: 'withheld-invalid-evidence',
       withheldReason: 'Claim withheld by deterministic medical-claim safety policy.',
+      withheldCategory: 'medical',
     };
   }
 
@@ -135,6 +137,7 @@ function verifyStructuredClaim(
       claimType: claim.claimType,
       verificationStatus: 'withheld-invalid-evidence',
       withheldReason: 'Claim withheld because text conflicts with user allergy or dietary restriction.',
+      withheldCategory: 'profile',
     };
   }
 
@@ -406,7 +409,7 @@ export function verifyIngredientInsight(
   } else if (visibleClaims.length === 0 && withheldClaims.length > 0) {
     evidenceStatus = 'withheld-unverified';
     verificationNotes.push(
-      'All model-generated claims failed deterministic evidence-ID verification and were withheld.'
+      'All proposed statements were withheld after source or safety checks.'
     );
   } else {
     evidenceStatus = hasAllFour ? 'verified-reference' : 'partial-verified-reference';
@@ -414,9 +417,10 @@ export function verifyIngredientInsight(
 
   let uncertaintyMessage: string | null = null;
   let uncertaintyMessageHi: string | null = null;
+  const withheldCategories = [...new Set(withheldClaims.map(c => c.withheldCategory ?? 'citation'))];
   if (withheldClaims.length > 0) {
-    uncertaintyMessage = `${withheldClaims.length} unverified model claim(s) could not be resolved to valid retrieved source IDs and were withheld.`;
-    uncertaintyMessageHi = `${withheldClaims.length} असत्यापित मॉडल दावे वैध स्रोत ID से मेल न खाने के कारण रोक दिए गए हैं।`;
+    uncertaintyMessage = withheldExplanation(withheldCategories, 'en');
+    uncertaintyMessageHi = withheldExplanation(withheldCategories, 'hi');
   } else if (!corpusIsExpertVerified) {
     uncertaintyMessage =
       'DEMO / UNVERIFIED corpus: displayed summary is an unverified reference entry pending expert validation.';
@@ -432,6 +436,7 @@ export function verifyIngredientInsight(
     propertyEvidence,
     metadataVerification,
     verifiedClaims: visibleClaims,
+    withheldCategories,
     withheldClaimsCount: withheldClaims.length,
     uncertaintyMessage,
     uncertaintyMessageHi,

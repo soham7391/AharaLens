@@ -50,6 +50,8 @@ async function fetchJson<T>(
 }
 
 export const api = {
+  getBarcodeProduct: (code: string, signal: AbortSignal) =>
+    fetchJson<{product: import('../utils/barcode').BarcodeProduct | null}>('/api/barcode/' + encodeURIComponent(code), {signal}, true),
   searchPapers: (topic:PaperTopic, signal:AbortSignal) =>
     fetchJson<{papers:Paper[]}>('/api/ahara/papers?topic='+encodeURIComponent(topic),{signal}),
   interpretQuestion: (question:string, section:NavSection, language:Language, signal:AbortSignal, priorQuestions:string[] = []) =>

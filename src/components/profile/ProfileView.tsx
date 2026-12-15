@@ -20,6 +20,7 @@ import type {
 } from '../../types/ayurveda';
 
 interface ProfileViewProps {
+  temporary?: boolean;
   profile: UserProfile;
   language: Language;
   strings: AppStrings;
@@ -31,6 +32,7 @@ interface ProfileViewProps {
 }
 
 export function ProfileView({
+  temporary = false,
   profile,
   language,
   strings,
@@ -143,7 +145,7 @@ export function ProfileView({
             {strings.profile.title}
           </h1>
           <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
-            {strings.profile.subtitle}
+            {temporary ? 'Use fictional details. Settings apply to new scans until you refresh or leave this page.' : strings.profile.subtitle}
           </p>
         </div>
 
@@ -153,7 +155,7 @@ export function ProfileView({
           className="min-h-[42px] px-4 py-2 bg-white hover:bg-[#FFF1F2] border border-[#EBC7DB] hover:border-[#E8B4BF] text-[#6D0B42] hover:text-[#881337] text-xs font-semibold rounded-xl inline-flex items-center gap-2 transition-all duration-200 hover:scale-[1.02] self-start shrink-0 cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
-          <span>{strings.profile.signOutBtn}</span>
+          <span>{temporary ? 'End preview' : strings.profile.signOutBtn}</span>
         </button>
       </div>
 
@@ -304,11 +306,12 @@ export function ProfileView({
             <label htmlFor="city-region-input" className="block text-base font-semibold text-[#1F1219]">
               {strings.profile.cityTitle}
             </label>
-            <p className="text-xs text-[#634B59] mt-0.5">{strings.profile.cityHint}</p>
+            <p className="text-xs text-[#634B59] mt-0.5">{temporary ? 'Weather is fixed to Mumbai in this preview.' : strings.profile.cityHint}</p>
           </div>
 
           <input
             id="city-region-input"
+            disabled={temporary}
             type="text"
             value={cityRegion}
             onChange={(e) => {
@@ -320,7 +323,7 @@ export function ProfileView({
           />
 
           <div className="flex flex-wrap gap-1.5 pt-1">
-            {CITY_QUICK_PICKS.map((city) => (
+            {!temporary && CITY_QUICK_PICKS.map((city) => (
               <button
                 key={city}
                 type="button"
@@ -466,14 +469,14 @@ export function ProfileView({
           {savedNotice && (
             <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#830E50]">
               <Check className="w-4 h-4" />
-              <span>{strings.profile.savedBanner}</span>
+              <span>{temporary ? 'Saved for this session' : strings.profile.savedBanner}</span>
             </span>
           )}
         </div>
       </div>
 
       {/* 5. Data & Deletion Request */}
-      <section className="bg-[#FFF9FC] rounded-2xl border border-[#E8B4BF] p-5 md:p-6 space-y-3">
+      {!temporary && <section className="bg-[#FFF9FC] rounded-2xl border border-[#E8B4BF] p-5 md:p-6 space-y-3">
         <h2 className="text-base font-semibold text-[#881337]">{strings.profile.dangerZoneTitle}</h2>
         <p className="text-xs md:text-sm text-[#4A3542] leading-relaxed">
           {strings.profile.dangerZoneBody}
@@ -514,7 +517,7 @@ export function ProfileView({
             </div>
           </div>
         )}
-      </section>
+      </section>}
         </div>
 
         <aside className="lg:col-span-5" aria-label={strings.reportIssue.title}>

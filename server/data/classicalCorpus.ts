@@ -591,27 +591,28 @@ export const CLASSICAL_DRAVYA_CORPUS: Record<string, ClassicalDravyaRecord> = {
     properties: {
       rasa: ['Madhura (Sweet)'],
       rasaHi: ['मधुर'],
-      guna: ['Guru (Heavy)', 'Snigdha (Unctuous)'],
-      gunaHi: ['गुरु', 'स्निग्ध'],
       virya: 'Shita (Cooling)',
       viryaHi: 'शीत',
-      vipaka: 'Madhura (Sweet)',
-      vipakaHi: 'मधुर विपाक',
     },
     educationalSummary:
-      'Classical texts describe crystalline cane sugar (Sharkara) as cooling, though modern ultra-refined white sugar undergoes industrial bleaching and stripping.',
+      'Bhavaprakasha Nighantu 23.30 describes white sugar (Sita) as very sweet and cooling. The label does not establish that the product uses this exact form.',
     educationalSummaryHi:
-      'शास्त्रीय ग्रंथों में मिश्री/शर्करा को शीत वीर्य कहा गया है, किंतु आधुनिक परिष्कृत सफेद चीनी औद्योगिक प्रक्रिया से बनती है।',
+      'भावप्रकाश निघण्टु २३.३० में सिता (सफेद चीनी) को बहुत मीठा और शीत कहा गया है। लेबल से इस विशेष रूप की पुष्टि नहीं होती।',
     culinaryRoleNote:
-      'Frequent added sugar in packaged snacks adds heavy sweetness without fiber or micronutrients.',
+      'The passage describes the taste of white sugar. It gives no quantity for this packaged food.',
     culinaryRoleNoteHi:
-      'पैकेटबंद खाद्य पदार्थों में अतिरिक्त चीनी बिना रेशे के भारी मधुरता बढ़ाती है।',
+      'यह श्लोक सफेद चीनी के स्वाद का वर्णन करता है। इससे इस उत्पाद में चीनी की मात्रा पता नहीं चलती।',
     citations: [
       {
         evidenceId: 'demo_bpn_sharkara',
         textName: 'Bhavaprakasha Nighantu',
         textNameHi: 'भावप्रकाश निघण्टु',
         section: 'Ikshu Varga (Sharkara)',
+        passageId: '23.30',
+        sanskritPassage: 'सिता सुमधुरा … सुशीता',
+        sourceUrl: 'https://sa.wikisource.org/wiki/भावप्रकाशः/पूर्वखण्डे_भावप्रकाशनिघण्टुः',
+        attribution: 'Bhavamishra, Bhavaprakasha Nighantu, Sanskrit Wikisource transcription',
+        explanatoryGloss: 'This verse describes white sugar. Guna and vipaka are left unspecified here.',
         corpusTier: 'demo-unverified',
         expertValidated: false,
         note: 'DEMO / UNVERIFIED reference; applies to traditional crystalline cane sugar, not modern bleached sucrose.',

@@ -162,6 +162,8 @@ export function singleFoodId(ingredient: IdentifiedIngredient) {
 }
 
 export function researchFor(ingredient: IdentifiedIngredient) {
+  // Both forms share the same research card. Keep the classical form unresolved.
+  if (!ingredient.isCrossContactStatement && /^ginger$/i.test(ingredient.rawInput.trim())) return ginger;
   const id = singleFoodId(ingredient);
   return id ? studies.get(id) : undefined;
 }

@@ -28,6 +28,7 @@ import { IndianVoiceButton } from '../common/IndianVoiceButton';
 import { studyScope, researchFor, singleFoodId } from '../../data/ingredientResearch';
 import { explainLabel } from '../../data/labelExplanations';
 import { nighantuUrl, readingFor } from '../../data/classicalReadings';
+import { withheldExplanation } from '../../utils/evidencePassport';
 
 interface IngredientEvidencePassportCardProps {
   insight: AyurParamIngredientInsight;
@@ -603,7 +604,7 @@ export function IngredientEvidencePassportCard({
             <div className="flex items-start gap-2 text-xs text-[#78350F] bg-[#FFFBEB] rounded-xl border border-[#EBD39C] p-3">
               <Info className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                {(isHi ? insight.uncertaintyMessageHi : insight.uncertaintyMessage) ||
+                {insight.withheldClaimsCount > 0 ? withheldExplanation(insight.withheldCategories, language) : (isHi ? insight.uncertaintyMessageHi : insight.uncertaintyMessage) ||
                   `${insight.withheldClaimsCount} ${strings.results.withheldClaimsNotice}`}
               </span>
             </div>

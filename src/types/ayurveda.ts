@@ -67,7 +67,7 @@ export interface EditableIngredient {
   rawText: string;
   normalizedName: string;
   confidence?: number;
-  source: 'ocr' | 'manual' | 'sample';
+  source: 'ocr' | 'manual' | 'sample' | 'barcode';
 }
 
 export interface SampleProductPreset {
@@ -85,6 +85,7 @@ export interface SampleProductPreset {
 }
 
 export interface OcrExtractionRequest {
+  panelCount?: number;
   frontImageBase64?: string;
   backImageBase64?: string;
   rawTextFallback?: string;
@@ -224,6 +225,7 @@ export interface StructuredClaim {
     | 'unmapped_notice';
   verificationStatus: ClaimVerificationStatus;
   withheldReason?: string;
+  withheldCategory?: 'profile' | 'medical' | 'citation';
 }
 
 export interface PassportMetadataVerification {
@@ -240,6 +242,7 @@ export interface AyurParamIngredientInsight {
   metadataVerification?: PassportMetadataVerification;
   verifiedClaims: StructuredClaim[];
   withheldClaimsCount: number;
+  withheldCategories?: Array<NonNullable<StructuredClaim['withheldCategory']>>;
   uncertaintyMessage: string | null;
   uncertaintyMessageHi: string | null;
   citations: ClassicalCitation[];
@@ -320,7 +323,7 @@ export interface AnalysisSummaryOverview {
   matchedAllergies: string[];
   dietaryAlertCount: number;
   matchedDietaryFlags: string[];
-  ocrModeUsed: 'live' | 'demo' | 'manual' | 'sample';
+  ocrModeUsed: 'live' | 'demo' | 'manual' | 'sample' | 'barcode';
   ocrUncertainties: string[];
   ocrUncertaintiesHi: string[];
   seasonalWeatherAvailability: 'open-meteo-live' | 'weatherapi-backup-live' | 'calendar-only-unavailable';
@@ -353,12 +356,13 @@ export interface PersonalizationTransparency {
 }
 
 export interface ScanAnalysisRequest {
+  barcode?: string;
   labelTranscript?: string;
   productName: string;
   confirmedIngredients: string[];
   userConfirmed: boolean;
   language: Language;
-  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  sourceType: ScanAnalysisReport['sourceType'];
   ocrWarnings?: string[];
   ocrWarningsHi?: string[];
   ocrMode?: 'live' | 'demo';
@@ -366,11 +370,13 @@ export interface ScanAnalysisRequest {
 }
 
 export interface ScanAnalysisReport {
+  barcode?: string;
+  foodIdea?: import('../data/foodAlternatives').FoodIdea;
   id: string;
   createdAt: string;
   productName: string;
   confirmedIngredients: string[];
-  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry' | 'barcode';
   runtimeMode: 'live' | 'demo';
   corpusStatus: CorpusVerificationStatus;
   semanticVerificationStatus: 'available' | 'unavailable';

@@ -1,5 +1,12 @@
 # AharaLens jury rehearsal and evaluation
 
+## Optional barcode demo
+
+1. Sign in at [the private preview](http://localhost:4173), open Scan and choose **Scan barcode**. Keep the vertical bars and both white margins in the guide. The camera reads EAN-8, EAN-13 and UPC-A locally. You can also type 8, 12, 13 or 14 digits.
+2. For a lookup rehearsal, try `3017620422003`. The app requests the code from [Open Food Facts](https://world.openfoodfacts.org/product/3017620422003). Listings can change. No camera image is sent for this lookup.
+3. Check the product, ingredient list and allergy notices against the packet. **Review these ingredients** replaces the scan inputs. Correct differences and add any missing allergen statements before confirming. Only the reviewed entries go through analysis. Database text is never treated as a photographed label.
+4. For an absent or incomplete listing, use **Photograph ingredient label** or enter the label manually. Report barcode lookup and camera OCR as separate tests.
+
 ## Recorded baseline · 13 December 2026
 
 The build and TypeScript checks passed. All 51 automated tests passed, including simulated provider errors. The table records synthetic fixtures from `npm run evaluate`. These are repeatable software checks. They cannot establish clinical accuracy, real packet OCR accuracy or live model performance.

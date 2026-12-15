@@ -31,6 +31,23 @@ export function explainLabel(raw: string, language: Language) {
       'पॉलीऑल एक तरह के मीठे पदार्थ हैं। सॉर्बिटॉल जैसे कुछ पॉलीऑल ज़्यादा लेने पर पेट ढीला हो सकता है। चेतावनी से एक टुकड़े में इनकी मात्रा पता नहीं चलती।', polyols);
   }
   if (notice) return notes;
+  const beverageSource = 'https://eur-lex.europa.eu/eli/dir/1999/4/oj/eng';
+  if (/^(?:maltodextrin|malto-dextrin)\b/i.test(entry)) {
+    add('स्टार्च अंशतः तोडून माल्टोडेक्स्ट्रिन बनवतात. कोणता स्टार्च वापरला हे या नावावरून कळत नाही.',
+      'Maltodextrin is made by partially breaking down starch. The name alone does not identify the starch source.',
+      'स्टार्च को आंशिक रूप से तोड़कर माल्टोडेक्सट्रिन बनाया जाता है। नाम से स्टार्च का स्रोत पता नहीं चलता।',
+      'https://www.law.cornell.edu/cfr/text/21/184.1444', '21 CFR § 184.1444');
+  } else if (/^(?:(?:roasted|ground|soluble|instant)\s+)*chicory\b|^(?:चिकोरी|चिकरी|कासनी)/i.test(entry)) {
+    add('पेयांसाठी चिकोरीचे मूळ वाळवून भाजतात. चिकोरी आणि कॉफी हे वेगळे घटक आहेत.',
+      'Chicory in drinks comes from a root that is dried and roasted. It is a separate ingredient from coffee.',
+      'पेय में इस्तेमाल होने वाली चिकोरी की जड़ को सुखाकर भूना जाता है। यह कॉफी से अलग घटक है।',
+      beverageSource, 'EUR-Lex 1999/4');
+  } else if (/^(?:(?:soluble|instant)\s+coffee|coffee\s+extract)\b/i.test(entry)) {
+    add('भाजलेल्या कॉफीच्या बियांपासून पाण्याने अर्क काढतात. घटकाची टक्केवारी म्हणजे कॅफीनचे प्रमाण नाही.',
+      'Coffee extract is made using water and roasted coffee beans. A percentage beside the ingredient describes its share of the product, not the caffeine content.',
+      'भुने हुए कॉफी के बीजों से पानी की मदद से अर्क निकाला जाता है। घटक के पास लिखा प्रतिशत उसकी मात्रा है, कैफीन की मात्रा नहीं।',
+      beverageSource, 'EUR-Lex 1999/4');
+  }
   if (/^sugar$|^cane sugar$/i.test(entry)) {
     add('दातांवरील जिवाणू साखरेपासून आम्ल बनवतात. वारंवार अधिक साखर खाल्ल्यास दात किडण्याचा धोका वाढतो.', 'Bacteria on teeth turn sugars into acids. Over time, those acids can damage teeth. Studies link higher sugar intake with more cavities.',
       'दाँतों पर मौजूद बैक्टीरिया चीनी से अम्ल बनाते हैं। समय के साथ इससे दाँतों को नुकसान हो सकता है। अध्ययनों में ज़्यादा चीनी खाने और दाँतों में कीड़े लगने का संबंध मिला है।', sugar, 'WHO');

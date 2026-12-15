@@ -243,6 +243,15 @@ export function evaluateSafetyAlerts(
     }
 
     // 4. Unknown / uncertain ingredient classification warning
+    if (/^iodidized\s+salt$/i.test(ing.rawInput.trim())) {
+      alerts.push({
+        id: 'check_spelling_' + ing.rawInput, severity: 'caution',
+        title: 'Check the salt label', titleHi: 'नमक का लेबल जाँचें',
+        matchedIngredient: ing.rawInput,
+        detail: 'The spelling is unusual. Check the packet before assuming the salt is iodized.',
+        detailHi: 'वर्तनी असामान्य है। आयोडीन की पुष्टि के लिए पैकेट जाँचें।',
+      });
+    }
     if (ing.category === 'unrecognized') {
       alerts.push({
         id: `unknown_ingredient_${ing.rawInput}`,
@@ -373,7 +382,7 @@ export function buildLimitationsAndUncertainty(
   corpusStatus: 'demo-unverified' | 'verified-corpus',
   semanticVerificationStatus: 'available' | 'unavailable',
   insights: AyurParamIngredientInsight[],
-  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry',
+  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry' | 'barcode',
   pediatricRestricted: boolean
 ): { en: string[]; hi: string[] } {
   const unmappedCount = insights.filter(
@@ -448,6 +457,10 @@ export function buildLimitationsAndUncertainty(
     );
   }
 
+  if (sourceType === 'barcode') {
+    en.push('Open Food Facts entries may differ from this packet. Check ingredients and allergen notices on the package.');
+    hi.push('Open Food Facts की सूची पैकेट से अलग हो सकती है। सामग्री और एलर्जी की चेतावनी पैकेट पर जाँचें।');
+  }
   if (sourceType === 'camera_upload') {
     en.push(
       'Label text depends on image clarity and user confirmation. Always verify exact allergen warnings ("May contain...") directly on the physical package.'

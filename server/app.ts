@@ -3,6 +3,9 @@ import { searchPapers } from './services/pubmed.ts';
 import { interpretQuestion, makeChatLimiter } from './services/aharaGemini.ts';
 import crypto from 'node:crypto';
 import { attachLabelLines } from './services/labelLines.ts';
+import { chooseFoodIdea } from './services/foodAlternatives.ts';
+import { lookupProduct } from './services/productLookup.ts';
+import { validBarcode } from '../src/utils/barcode.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { SAMPLE_PRODUCT_PRESETS } from './data/sampleProducts.ts';
 import {
@@ -130,12 +133,13 @@ export function sanitizeProfileContext(
   };
 }
 
-async function runAnalysisPipeline(params: {
+export async function runAnalysisPipeline(params: {
   labelTranscript?: string;
   productName: string;
   confirmedList: string[];
   language: Language;
-  sourceType: 'camera_upload' | 'sample_preset' | 'manual_entry';
+  sourceType: ScanAnalysisReport['sourceType'];
+  barcode?: string;
   ocrWarnings?: string[];
   ocrWarningsHi?: string[];
   ocrMode?: 'live' | 'demo';
@@ -213,6 +217,7 @@ async function runAnalysisPipeline(params: {
 
   return {
     id: `scan_${crypto.randomUUID().slice(0, 8)}`,
+    ...(params.barcode ? { barcode: params.barcode } : {}),
     createdAt: new Date().toISOString(),
     productName,
     confirmedIngredients: confirmedList,
@@ -227,6 +232,7 @@ async function runAnalysisPipeline(params: {
     seasonalContext,
     wellnessSuggestions,
     analysisSummaryOverview,
+    foodIdea: chooseFoodIdea(productName, identified, profile),
     personalizationTransparency,
     limitationsAndUncertainty: limitations.en,
     limitationsAndUncertaintyHi: limitations.hi,
@@ -382,6 +388,17 @@ export function createApiApp(): express.Express {
   app.delete('/api/scans/:id', requireFirebaseAuth, handleLegacyFirestoreNotice);
 
   // Authenticated private analysis & extraction endpoints
+  app.get('/api/barcode/:code', requireFirebaseAuth, async (req, res) => {
+    const code = String(req.params.code);
+    if (!validBarcode(code)) return res.status(400).json({error:'Invalid barcode'});
+    try {
+      const product = await lookupProduct(code);
+      res.json({product});
+    } catch {
+      res.status(503).json({error:'Product lookup unavailable'});
+    }
+  });
+
   app.post('/api/ocr/extract', requireFirebaseAuth, async (req, res) => {
     try {
       const payload = req.body as OcrExtractionRequest;
@@ -422,7 +439,10 @@ export function createApiApp(): express.Express {
 
       const safeProfile = sanitizeProfileContext(body.profileContext, authUser.uid, authUser.email);
       const language: Language = body.language === 'hi' ? 'hi' : 'en';
-      const sourceType =
+      const barcode = body.sourceType === 'barcode' && typeof body.barcode === 'string' && validBarcode(body.barcode)
+        ? body.barcode : undefined;
+      if (body.sourceType === 'barcode' && !barcode) return res.status(400).json({error:'Invalid barcode'});
+      const sourceType = barcode ? 'barcode' :
         body.sourceType === 'camera_upload' ||
         body.sourceType === 'sample_preset' ||
         body.sourceType === 'manual_entry'
@@ -441,10 +461,11 @@ export function createApiApp(): express.Express {
         confirmedList,
         language,
         sourceType,
+        barcode,
         ocrWarnings,
         ocrWarningsHi,
         ocrMode,
-        labelTranscript: typeof body.labelTranscript === 'string' ? body.labelTranscript : undefined,
+        labelTranscript: !barcode && typeof body.labelTranscript === 'string' ? body.labelTranscript : undefined,
         profile: safeProfile,
       });
 

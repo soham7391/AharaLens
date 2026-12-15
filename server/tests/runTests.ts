@@ -24,7 +24,12 @@ import { scorePrakriti, type Dosha } from '../../src/utils/prakritiScoring.ts';
 import { chooseIndianVoice, indianVoices, defaultLessonVoice } from '../../src/utils/indianVoice.ts';
 import { learnNarration } from '../../src/data/learnNarration.ts';
 import { attachLabelLines } from '../services/labelLines.ts';
-import { extractIngredientsFromScan } from '../services/ocrService.ts';
+import { extractIngredientsFromScan, readOcrEntries } from '../services/ocrService.ts';
+import { chooseFoodIdea } from '../services/foodAlternatives.ts';
+import { sourceCrop, assessFrame, mirrorByDefault, focusScore } from '../../src/components/scan/capture.ts';
+import { decodeBarcode } from '../../src/components/scan/decodeBarcode.ts';
+import { validBarcode } from '../../src/utils/barcode.ts';
+import { lookupProduct } from '../services/productLookup.ts';
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -146,6 +151,226 @@ async function test(name: string, fn: () => void | Promise<void>): Promise<void>
 }
 
 async function main() {
+  await test('Retail barcodes preserve leading zeros and reject damaged check digits', () => {
+    for (const code of ['96385074', '036000291452', '3017620422003', '03017620422003']) assert.ok(validBarcode(code), code);
+    for (const code of ['00000000', '3017620422004', '30176204abc03', '123']) assert.ok(!validBarcode(code));
+  });
+
+  await test('Local barcode decoder reads a synthetic EAN-13 camera frame', () => {
+    // 4006381333931 has L G L L G G parity for its first six bars.
+    const bars = ['101','0001101','0100111','0101111','0111101','0001001','0110011',
+      '01010','1000010','1000010','1000010','1110100','1000010','1100110','101'].join('');
+    const width = (bars.length + 24) * 3, height = 80;
+    const data = new Uint8ClampedArray(width * height * 4).fill(255);
+    for (let i = 0; i < width * height; i++) {
+      if (bars[Math.floor(i % width / 3) - 12] === '1') data.fill(0, i * 4, i * 4 + 3);
+    }
+    assert.equal(decodeBarcode({data,width,height}), '4006381333931');
+    const photo = new Uint8ClampedArray(data.length * 8).fill(255);
+    photo.set(data, width * 4 * 20);
+    assert.equal(decodeBarcode({data:photo,width,height:height*8}, true), '4006381333931');
+    data.fill(255);
+    assert.equal(decodeBarcode({data,width,height}), undefined);
+    assert.equal(decodeBarcode({data,width,height}, true), undefined);
+  });
+
+  await test('Open Food Facts lookup keeps compound entries and handles missing, empty and mismatched products', async () => {
+    const code = '3017620422003';
+    const product = await lookupProduct(code, async () => Response.json({product:{
+      code, product_name:'Test spread', ingredients_text:'Sugar, Emulsifiers (322, 476), Cocoa',
+      allergens_tags:['en:milk'], traces_tags:['en:soybeans'], nutriments:{salt_100g:0}
+    }}));
+    assert.deepEqual(product?.entries, ['Sugar','Emulsifiers (322, 476)','Cocoa']);
+    assert.deepEqual(product?.traces, ['soybeans']);
+    assert.equal(product?.nutrition.salt, 0);
+    assert.equal(await lookupProduct(code, async () => new Response(null,{status:404})), null);
+    assert.deepEqual((await lookupProduct(code, async () => Response.json({product:{code}})))?.entries, []);
+    await assert.rejects(lookupProduct(code, async () => Response.json({product:{code:'96385074'}})));
+    await assert.rejects(lookupProduct(code, async () => new Response(null,{status:503})));
+  });
+  await test('Camera guide crop follows centered object-cover in both orientations', () => {
+    const video = {left:20,top:50,width:400,height:300};
+    const guide = {left:40,top:110,width:360,height:180};
+    assert.deepEqual(sourceCrop({width:1920,height:1080},video,guide),
+      {left:312,top:216,width:1296,height:648});
+    assert.deepEqual(sourceCrop({width:1080,height:1920},video,guide),
+      {left:54,top:717,width:972,height:486});
+  });
+
+  await test('Preview mirrors front cameras while rear cameras keep label orientation', () => {
+    assert.equal(mirrorByDefault('user',''),true);
+    assert.equal(mirrorByDefault('environment','Webcam'),false);
+    assert.equal(mirrorByDefault(undefined,'Integrated Webcam'),true);
+    assert.equal(mirrorByDefault(undefined,'Rear camera'),false);
+  });
+  await test('Burst prefers sharp central print over sharp edges around a blurry label', () => {
+    function score(blurred: boolean) {
+      const width = 160, height = 100;
+      const data = new Uint8ClampedArray(width*height*4);
+      for (let i=0;i<width*height;i++) {
+        const x = i%width;
+        const value = blurred && x>10 && x<150 ? 120+12*Math.sin(x/3) : (x%8<4 ? 230 : 20);
+        data.fill(value,i*4,i*4+3);
+      }
+      return focusScore({data,width,height});
+    }
+    assert.ok(score(false)>score(true));
+    assert.ok(score(true)<95);
+  });
+  await test('On-device quality guide distinguishes dark, low-detail and sharp frames', () => {
+    const width = 128, height = 64;
+    function quality(pixel: (x:number) => number) {
+      const data = new Uint8ClampedArray(width * height * 4);
+      for (let i = 0; i < width * height; i++) data.fill(pixel(i % width), i*4, i*4+3);
+      return assessFrame({width,height,data});
+    }
+    assert.equal(quality(() => 12), 'dark');
+    assert.equal(quality(x => 140 + x / 2), 'soft');
+    assert.equal(quality(x => x % 8 < 4 ? 255 : 0), 'ready');
+  });
+  await test('Coffee label has six explanations but only one classical match and three dietary flags', () => {
+    const labels = ['SUGAR', 'MALTODEXTRIN', 'SOLUBLE COFFEE POWDER (15%)', 'CHICORY (6.4%)',
+      'COFFEE EXTRACT', 'NATURE IDENTICAL FLAVOURING SUBSTANCES.'];
+    const items = identifyIngredients(labels);
+    assert.ok(items.every(i => i.category !== 'unrecognized'));
+    assert.deepEqual(items.map(i => i.canonicalId), ['sharkara', null, null, null, null, null]);
+    for (const language of ['en','hi','mr'] as const) {
+      for (const label of labels) assert.ok(explainLabel(label, language).length, label);
+    }
+    const profile = makeProfile({dietaryPreferences:['no_added_sugar','caffeine_free']});
+    assert.deepEqual(evaluateSafetyAlerts(items, profile).filter(a => a.severity === 'dietary').map(a => a.matchedIngredient),
+      [labels[0], labels[2], labels[4]]);
+    const record = retrieveClassicalDravya('sharkara')!;
+    assert.equal(record.citations[0].passageId, '23.30');
+    for (const text of [record.educationalSummary, record.culinaryRoleNote]) {
+      const candidate = {claimText:text, ingredientId:'sharkara', claimType:'classical_summary' as const,
+        evidenceIds:[record.citations[0].evidenceId]};
+      const output = {inferenceMode:'live-ayurparam' as const, modelId:'test', candidateClaims:[candidate], candidateProperties:record.properties};
+      const blocked = verifyIngredientInsight(items[0], record, output, profile);
+      assert.deepEqual(blocked.withheldCategories, ['profile']);
+      assert.equal(blocked.verifiedClaims.length, 0);
+      assert.equal(blocked.propertiesSupported?.guna, undefined);
+      assert.equal(blocked.propertiesSupported?.vipaka, undefined);
+      assert.equal(verifyIngredientInsight(items[0],record,output,makeProfile()).verifiedClaims.length, 1);
+      const missing = verifyIngredientInsight(items[0],record,{...output, candidateClaims:[{...candidate,evidenceIds:[]}]},profile);
+      assert.deepEqual(missing.withheldCategories, ['citation']);
+    }
+  });
+  await test('Hindi and Marathi pantry names retrieve the same records as English', () => {
+    for (const [en,hi,mr] of [['Sugar','चीनी','साखर'],['Turmeric','हल्दी','हळद'],
+      ['Green cardamom','हरी इलायची','हिरवी वेलची'],['Cumin','जीरा','जिरे']]) {
+      const expected = identifyIngredient(en).canonicalId;
+      assert.ok(expected);
+      for (const label of [hi,mr]) assert.equal(identifyIngredient(label).canonicalId, expected);
+    }
+  });
+  await test('OCR respects empty ingredient arrays and ignores unrelated package copy', () => {
+    const marketing = 'Milk contains protein. Store in a cool place, use within two days.';
+    assert.deepEqual(readOcrEntries(marketing, []), []);
+    assert.deepEqual(readOcrEntries(marketing, undefined), []);
+    assert.deepEqual(readOcrEntries('Ingredients: Milk, Water', []), []);
+    assert.deepEqual(readOcrEntries('Ingredients: Cocoa solids,\nSugar, emulsifiers (322, 476)\nMay contain milk\nNutrition facts', undefined),
+      ['Cocoa solids', 'Sugar', 'emulsifiers (322, 476)', 'May contain milk']);
+    assert.deepEqual(readOcrEntries('', ['Contains milk', null, '  ']), ['Contains milk']);
+  });
+
+  await test('Kitchen alternatives require a matching label and respect the stored profile', () => {
+    const idea = (name: string, entry: string, profile: Partial<UserProfile> = {}) =>
+      chooseFoodIdea(name, identifyIngredients([entry]), makeProfile(profile));
+    assert.equal(idea('Chocolate', 'Cocoa solids'), 'cocoa');
+    assert.equal(idea('Chocolate', 'Cocoa solids', {declaredAllergies:['dairy']}), undefined);
+    assert.equal(idea('Chocolate', 'Cocoa solids', {dietaryPreferences:['vegan']}), undefined);
+    assert.equal(idea('Chocolate', 'Cocoa solids', {dietaryPreferences:['caffeine_free']}), undefined);
+    assert.equal(idea('Chocolate', 'Sugar'), undefined);
+    assert.equal(idea('Fresh Cream', 'Milk fat'), 'cream');
+    assert.equal(idea('High Protein Milk, 250 mL', 'milk solids'), 'milk');
+    assert.equal(idea('Lactose-free milk', 'milk solids'), undefined);
+    assert.equal(idea('Soy milk', 'soy milk'), undefined);
+    assert.equal(idea('Masala oats', 'Rolled oats', {customAllergies:['Cumin']}), undefined);
+    assert.equal(idea('Cookies', 'Wheat flour', {declaredAllergies:['gluten']}), undefined);
+    assert.equal(idea('Cookies', 'Wheat flour', {ageBand:'under_18'}), undefined);
+    assert.equal(idea('Cookies', 'May contain wheat'), undefined);
+    assert.equal(idea('Unknown', 'Milk'), undefined);
+    assert.equal(idea('Mango lassi', 'curd'), 'lassi');
+  });
+
+  await test('New categories do not invent sources or silently correct unusual salt spelling', () => {
+    for (const label of ['Rose Water', 'mango compound(2%)', 'emulsifiers [481(i)]', 'emulsifiers (460, 464, 466, 471, 472b, 472e)']) {
+      const item = identifyIngredient(label);
+      assert.notEqual(item.category, 'unrecognized');
+      assert.equal(item.canonicalId, null);
+      assert.equal(item.dietaryFlags.vegan, 'unknown');
+    }
+    const [warning] = evaluateSafetyAlerts(identifyIngredients(['iodidized salt']), makeProfile());
+    assert.equal(warning.severity, 'caution');
+    assert.match(warning.detail, /spelling/);
+  });
+  await test('Common label entries retain category without inventing a classical source', () => {
+    for (const [name, category] of [
+      ['Water', 'whole_food'], ['Purified water', 'whole_food'],
+      ['Cocoa solids', 'whole_food'], ['Cocoa butter', 'sweetener_fat'],
+      ['enzyme (beta-galactosidase)', 'modern_additive'], ['Lactase', 'modern_additive'],
+    ]) {
+      const item = identifyIngredient(name);
+      assert.equal(item.category, category, name);
+      assert.equal(item.canonicalId, null, name);
+      assert.deepEqual(item.allergenFlags, [], name);
+    }
+    assert.equal(identifyIngredient('Water chestnut extract').category, 'unrecognized');
+  });
+
+  await test('Emulsifier codes preserve uncertainty about source and explicit soy still matches', () => {
+    for (const name of ['INS 322', 'E476', 'Emulsifiers (322, 476)', 'Emulsifiers [INS 322, INS 476]']) {
+      const item = identifyIngredient(name);
+      assert.equal(item.category, 'modern_additive');
+      assert.equal(item.dietaryFlags.vegan, 'unknown');
+      assert.deepEqual(item.allergenFlags, []);
+    }
+    assert.ok(identifyIngredient('Soy lecithin (INS 322)').allergenFlags.includes('soy'));
+    assert.equal(identifyIngredient('Emulsifiers (322, 9999)').category, 'unrecognized');
+  });
+
+  await test('Generic ginger never assumes a fresh or dried classical record', () => {
+    assert.equal(identifyIngredient('Ginger').canonicalId, null);
+    assert.equal(identifyIngredient('Ginger extract').canonicalId, null);
+    assert.equal(identifyIngredient('Fresh ginger').canonicalId, 'ardraka');
+    assert.equal(identifyIngredient('Dry ginger').canonicalId, 'shunthi');
+  });
+
+  await test('Dairy aliases stay distinct from chickpeas and label spelling variants agree', () => {
+    for (const text of ['Chhana', 'Dairy fat', 'Chhena']) {
+      assert.ok(identifyIngredient(text).allergenFlags.includes('dairy'));
+      assert.equal(identifyIngredient(text).dietaryFlags.vegan, 'no');
+    }
+    assert.ok(!identifyIngredient('Channa').allergenFlags.includes('dairy'));
+    for (const text of ['Iodized salt', 'Iodised salt']) {
+      assert.equal(identifyIngredient(text).dietaryFlags.highSodium, 'yes');
+    }
+  });
+
+  await test('Spice suggestions use matched spices and never infer aromatics from sugar', async () => {
+    const profile = makeProfile({ ageBand: '31_45', previouslyAssessedPrakriti: 'unknown' });
+    const season = await getSeasonalWeatherContext('', profile, 12);
+    const insightFor = (label: string) => {
+      const item = identifyIngredient(label);
+      const rec = retrieveClassicalDravya(item.canonicalId)!;
+      return verifyIngredientInsight(item, rec, {
+        inferenceMode: 'demo-ayurparam-adapter', modelId: 'fixture',
+        candidateProperties: rec.properties, candidateClaims: [],
+      }, profile);
+    };
+    const sugar = insightFor('Sugar');
+    const tips = buildPersonalizedSuggestions([sugar], season, profile);
+    assert.ok(tips.some(s => s.basis === 'Label review'));
+    assert.ok(!tips.some(s => /aromatics|dinacharya/i.test(s.title)));
+    const spice = insightFor('Green Cardamom');
+    const cooling = buildPersonalizedSuggestions([sugar, spice], season, profile)
+      .find(s => s.title === 'Cooling aromatics present');
+    assert.ok(cooling && cooling.detail.includes(spice.ingredient.displayName));
+    assert.doesNotMatch(cooling.detail, /fennel|raisins|sugar/i);
+    assert.deepEqual(buildPersonalizedSuggestions([], season, profile), []);
+  });
+
   await test('Marathi narration keeps question order and dosha keys across languages', () => {
     assert.equal(items.length, 21);
     items.forEach((item, step) => {
@@ -2326,6 +2551,7 @@ async function main() {
         },
         { method: 'POST', path: '/api/ahara/intent', body: {question:'Test',language:'en',section:'home'} },
         { method: 'POST', path: '/api/ocr/extract', body: { sampleId: 'sample_turmeric_ginger_tea' } },
+        { method: 'GET', path: '/api/barcode/3017620422003' },
         { method: 'GET', path: '/api/profile' },
         { method: 'PUT', path: '/api/profile', body: { declaredAllergies: ['sesame'] } },
         { method: 'GET', path: '/api/scans' },

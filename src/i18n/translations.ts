@@ -455,7 +455,7 @@ const EN_STRINGS: AppStrings = {
     demoUnverified: 'Unverified/demo record',
     noClassicalEntry: 'No verified reference available',
     withheldUnverified: 'Unverified claims withheld',
-    withheldClaimsNotice: 'model claim(s) withheld (missing or invalid source ID).',
+    withheldClaimsNotice: 'statement(s) hidden after source or safety checks.',
     pediatricNotice:
       'Personalized food and seasonal wellness recommendations are withheld for profiles under 18. Consult a qualified pediatrician or registered dietitian.',
     rasa: 'Rasa (Taste)',
@@ -473,7 +473,7 @@ const EN_STRINGS: AppStrings = {
     summaryRecognizedLabel: 'Recognized ingredients',
     summaryPrimaryVerifiedLabel: 'Primary-source verified ingredients',
     summarySecondarySourceLabel: 'Secondary dataset references',
-    summaryUnknownUnverifiedLabel: 'Unverified / unknown / no-reference items',
+    summaryUnknownUnverifiedLabel: 'Pending review or missing a classical source',
     summaryAllergyMatchesLabel: 'Declared allergy matches',
     summaryDietaryAlertsLabel: 'Dietary preference alerts',
     summaryOcrUncertaintiesLabel: 'OCR & extraction uncertainties',
@@ -811,7 +811,7 @@ const HI_STRINGS: AppStrings = {
     demoUnverified: 'असत्यापित / डेमो रिकॉर्ड',
     noClassicalEntry: 'कोई सत्यापित संदर्भ उपलब्ध नहीं',
     withheldUnverified: 'असत्यापित दावे रोके गए',
-    withheldClaimsNotice: 'मॉडल दावे वैध स्रोत ID के अभाव में रोक दिए गए।',
+    withheldClaimsNotice: 'कथन स्रोत या सुरक्षा जाँच के बाद रोके गए।',
     pediatricNotice:
       '18 वर्ष से कम आयु के उपयोगकर्ताओं के लिए व्यक्तिगत आहार व मौसमी सुझाव प्रदर्शित नहीं किए जाते। कृपया बाल रोग विशेषज्ञ से परामर्श लें।',
     rasa: 'रस (स्वाद)',

@@ -284,6 +284,7 @@ export async function saveUserScanToFirestore(
         id: safeId,
         productName: (report.productName.trim() || 'Packaged Food Product').slice(0, 200),
         sourceType: report.sourceType,
+        barcode: report.barcode ?? null,
         runtimeMode: report.runtimeMode,
         corpusStatus: report.corpusStatus,
         semanticVerificationStatus: report.semanticVerificationStatus,
@@ -294,6 +295,7 @@ export async function saveUserScanToFirestore(
         ingredientInsights: report.ingredientInsights,
         seasonalContext: report.seasonalContext,
         wellnessSuggestions: report.wellnessSuggestions,
+        foodIdea: report.foodIdea ?? null,
         analysisSummaryOverview: report.analysisSummaryOverview ?? null,
         personalizationTransparency: report.personalizationTransparency ?? null,
         limitationsAndUncertainty: report.limitationsAndUncertainty,
@@ -331,6 +333,7 @@ function docToScanReport(docId: string, data: Record<string, unknown>): ScanAnal
     productName,
     confirmedIngredients,
     sourceType: (summary.sourceType as ScanAnalysisReport['sourceType']) || 'manual_entry',
+    barcode: typeof summary.barcode === 'string' ? summary.barcode : undefined,
     runtimeMode: (summary.runtimeMode as ScanAnalysisReport['runtimeMode']) || 'demo',
     corpusStatus:
       (summary.corpusStatus as ScanAnalysisReport['corpusStatus']) || 'demo-unverified',
@@ -370,6 +373,7 @@ function docToScanReport(docId: string, data: Record<string, unknown>): ScanAnal
       seasonalConsiderations: [],
       seasonalConsiderationsHi: [],
     }) as ScanAnalysisReport['seasonalContext'],
+    foodIdea: typeof summary.foodIdea === 'string' ? summary.foodIdea as ScanAnalysisReport['foodIdea'] : undefined,
     wellnessSuggestions: Array.isArray(summary.wellnessSuggestions)
       ? (summary.wellnessSuggestions as ScanAnalysisReport['wellnessSuggestions'])
       : [],

@@ -1,16 +1,18 @@
 # AharaLens Environment Setup & Configuration Guide
 
-## Windows local AyurParam · tested 13 December 2026
+## Windows local AyurParam · tested 15 December 2026
 
-Run these from the project root after installing npm dependencies. On this development machine the runtime and model are already installed. Only run the setup step on a fresh Windows x64 checkout.
+Run `npm run preview:private` to build and serve the local model and app at [localhost:4173](http://localhost:4173). Wait for the server listening message. The launcher uses [wllama](https://github.com/ngxson/wllama) in a separate hidden Chrome or Edge profile. Its WebAssembly engine and model load from disk over loopback. Set `AYURPARAM_BROWSER` to the browser executable if installed elsewhere. Close the launcher with Ctrl+C before starting the same profile again.
+
+For a fresh checkout, install the app dependencies first, then run the following setup and bilingual evaluation. The model and browser runtime are already installed on this machine.
 
 ```powershell
 .\server\scripts\setupLocalAyurParam.ps1
+npm run setup:ayurparam:web
 npm run evaluate:local
-npm run dev:ayurparam
 ```
 
-Open [AharaLens on localhost](http://localhost:3001). Leave the terminal running. Ctrl+C stops the app and model together. This launcher defaults to port 3001 and binds the web app and CPU model server to loopback. A shell PORT override changes the app port. The launcher passes model configuration to its child process, leaving .env and ordinary npm run dev unchanged. The ordinary diagnostics and evaluate -- --live commands still check the separately configured external endpoint.
+For development with hot reloading, run `npm run dev:ayurparam` and open [localhost:3001](http://localhost:3001). A shell PORT override changes the development port. The launcher passes model configuration to its child process, leaving .env and ordinary npm run dev unchanged. The optional `npm run dev:ayurparam:native` needs an approved standalone runtime. Windows Application Control blocked that runtime on this machine.
 
 The setup downloads the pinned [Windows llama.cpp CPU build](https://github.com/ggml-org/llama.cpp/releases/tag/b13171) and a 1.82 GB [community quantization](https://huggingface.co/A-Aryam/AyurParam-GGUF/tree/dce817a143e8b562197fd461884668d7a1aadfea) of [BharatGen AyurParam](https://huggingface.co/bharatgenai/AyurParam). SHA-256 checks protect download integrity. They do not independently verify conversion quality. Keep the files out of Git and Docker.
 

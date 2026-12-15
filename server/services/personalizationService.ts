@@ -32,9 +32,11 @@ export function buildPersonalizedSuggestions(
   const candidates: WellnessSuggestion[] = [];
 
   const warmingInsights = insights.filter((i) =>
+    i.ingredient.category === 'botanical_spice' &&
     i.propertiesSupported?.virya?.toLowerCase().includes('ushna')
   );
   const coolingInsights = insights.filter((i) =>
+    i.ingredient.category === 'botanical_spice' &&
     i.propertiesSupported?.virya?.toLowerCase().includes('shita')
   );
   const warmingCount = warmingInsights.length;
@@ -120,10 +122,8 @@ export function buildPersonalizedSuggestions(
     candidates.push({
       title: 'Cooling aromatics present',
       titleHi: 'शीतल सुगंधित घटकों की उपस्थिति',
-      detail:
-        'Cooling-potency aromatics such as cardamom, fennel, or raisins soften sharp flavors; if local weather is cold, enjoy alongside warm foods or drinks.',
-      detailHi:
-        'इलायची, सौंफ या द्राक्षा जैसे शीत वीर्य घटक तीखेपन को सौम्य बनाते हैं; ठंडे मौसम में इन्हें गुनगुने आहार के साथ लेना उपयुक्त रहता है।',
+      detail: `The records describe these individual spices as Shita: ${coolingInsights.map(i => i.ingredient.displayName).join(', ')}.`,
+      detailHi: `संदर्भ में इन मसालों को शीत बताया गया है: ${coolingInsights.map(i => i.ingredient.displayNameHi).join(', ')}।`,
       basis: 'Dravyaguna Balance',
       factorCategories: ['traditional_textual', 'deterministic_safety'],
       appliedFactors: [
@@ -156,21 +156,17 @@ export function buildPersonalizedSuggestions(
     }
 
     candidates.push({
-      title: 'Packaged food context & Dinacharya timing',
-      titleHi: 'पैकेटबंद आहार व दिनचर्या समय',
-      detail:
-        'When consuming packaged items containing refined sweeteners or modern additives, traditional Dinacharya favors earlier daytime meals when digestive capacity is steadier, rather than late-night snacking.',
-      detailHi:
-        'रिफाइंड मिठास या आधुनिक योजक वाले पैकेटबंद खाद्य पदार्थ देर रात के बजाय दिन के समय (जब पाचन सक्रिय हो) सीमित मात्रा में लेना दिनचर्या के अनुरूप है।',
-      basis: 'Dinacharya & Label Literacy',
-      factorCategories: ['traditional_textual', 'deterministic_safety'],
+      title: 'Check the packaged food label',
+      titleHi: 'पैकेट का लेबल जाँचें',
+      detail: labelTriggers.join('. ') + '. Compare the ingredient list with the nutrition panel and allergen declaration.',
+      detailHi: labelTriggersHi.join('। ') + '। सामग्री सूची, पोषण तालिका और एलर्जी की घोषणा का मिलान करें।',
+      basis: 'Label review',
+      factorCategories: ['deterministic_safety'],
       appliedFactors: [...labelTriggers, safetyFactorEn],
       appliedFactorsHi: [...labelTriggersHi, safetyFactorHi],
       sourceIds: [],
-      explanation:
-        'Shown because label analysis detected modern additives or added sugar, paired with general Dinacharya timing literacy (not an ingredient-specific classical verse).',
-      explanationHi:
-        'लेबल पर आधुनिक योजक या अतिरिक्त शर्करा मिलने तथा सामान्य दिनचर्या संदर्भ के कारण प्रदर्शित।',
+      explanation: 'Based on the submitted ingredients. No meal timing can be inferred from this list.',
+      explanationHi: 'यह सामग्री सूची पर आधारित है। इससे भोजन का समय तय नहीं किया जा सकता।',
     });
   }
 
@@ -219,25 +215,6 @@ export function buildPersonalizedSuggestions(
       explanation:
         'Shown because your profile age band is set to 60+. No clinical diagnosis or nutrition dosing is inferred.',
       explanationHi: 'यह आपकी प्रोफ़ाइल में 60+ आयु वर्ग चयन के कारण दिखाया गया है।',
-    });
-  }
-
-  if (candidates.length === 0) {
-    candidates.push({
-      title: 'Mindful portion and freshly prepared balance',
-      titleHi: 'संतुलित मात्रा व ताज़ा आहार',
-      detail:
-        'Pair packaged convenience foods with fresh seasonal produce and adequate hydration, noticing how different tastes affect satiety.',
-      detailHi:
-        'पैकेटबंद उत्पादों के साथ ताज़ा मौसमी आहार और पर्याप्त जल का संतुलन बनाए रखें।',
-      basis: 'General Food Literacy',
-      factorCategories: ['traditional_textual', 'deterministic_safety'],
-      appliedFactors: ['No specific spice/temperature trigger fired', safetyFactorEn],
-      appliedFactorsHi: ['कोई विशिष्ट मसाला या तापमान नियम सक्रिय नहीं हुआ', safetyFactorHi],
-      sourceIds: [],
-      explanation:
-        'Baseline educational food-literacy reminder filtered against your declared allergy and dietary safety settings.',
-      explanationHi: 'आपकी सुरक्षा व आहार सेटिंग्स से उत्तीर्ण सामान्य खाद्य साक्षरता अनुस्मारक।',
     });
   }
 

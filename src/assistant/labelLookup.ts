@@ -45,7 +45,7 @@ export function labelLookup(q: string, language: Language, report: ScanAnalysisR
   if (/flagged/.test(q) && !alerts.length) return;
   const lines = [...new Set(alerts.flatMap(a => a.labelLine ? [a.labelLine] : []))];
   const say = (en: string, hi: string, mr: string) => ({en,hi,mr})[language];
-  const source = report.sourceType === 'sample_preset' ? say('Sample text','नमूना','नमुना मजकूर')
+  const source = report.sourceType === 'barcode' ? 'Open Food Facts' : report.sourceType === 'sample_preset' ? say('Sample text','नमूना','नमुना मजकूर')
     : report.sourceType === 'manual_entry' ? say('Entered text','दर्ज पाठ','लिहिलेला मजकूर')
     : say('OCR transcript','फोटो से पढ़ा पाठ','फोटोतील मजकूर');
   const follow = say('Where does it say that?', 'कहाँ लिखा है?', 'कुठे लिहिलं आहे?');

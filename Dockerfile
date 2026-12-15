@@ -1,14 +1,14 @@
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm install --no-audit --no-fund
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 
@@ -21,7 +21,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server.ts ./server.ts
 COPY --from=builder /app/server ./server
-COPY --from=builder /app/src/types ./src/types
+COPY --from=builder /app/src ./src
+COPY --from=builder /app/firebase-applet-config.json ./firebase-applet-config.json
 
 RUN mkdir -p /app/.data && chown -R node:node /app
 

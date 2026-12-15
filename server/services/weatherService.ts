@@ -627,6 +627,11 @@ function buildSeasonalContextResponse(
 
   // Both providers failed (or backup not configured after primary failure):
   // Return explicit unavailable status with strictly null meteorological measurements
+  return calendarContext(fallbackCity, monthIndex, profile, backupProviderStatus);
+}
+
+export function calendarContext(fallbackCity: string, monthIndex: number, profile?: UserProfile,
+  backupProviderStatus: SeasonalContext['backupProviderStatus'] = 'not-configured'): SeasonalContext {
   const calendarRitu = resolveRituFromCalendarAndWeather(monthIndex, null, null);
   const safeFallbackTips = applyProfileSafetyToRitu(calendarRitu, profile);
 

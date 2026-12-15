@@ -109,7 +109,9 @@ export function Ahara({ seasonalContext, chatConfigured, language, section, prof
         <div role="log" className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 text-sm leading-relaxed">
           <div className="bg-white border border-[#F2DFEA] rounded-2xl p-4">
             <p className="font-semibold text-[#6D0B42]">{language === 'mr' ? 'नमस्कार! काय समजून घ्यायचं आहे?' : hi ? 'नमस्ते! क्या समझना चाहेंगे?' : 'Namaste! What would you like to understand?'}</p>
-            <p className="mt-1">{language === 'mr' ? 'आहार किंवा अहवालाबद्दल विचारा. इतर प्रश्न आणि पाककृतींसाठी Gemini सुरू करा.' : hi ? 'खाने और रिपोर्ट के बारे में पूछें। अन्य सवालों और व्यंजनों के लिए Gemini चालू करें।' : 'Ask about food, recipes or your reports. Turn on Gemini for general questions and cooking instructions.'}</p>
+            <p className="mt-1">{language === 'mr' ? 'आहार किंवा अहवालाबद्दल विचारा.' : hi ? 'खाने और रिपोर्ट के बारे में पूछें।' : 'Ask about food, recipes or your reports.'}
+              {chatConfigured && profile && (language === 'mr' ? ' इतर प्रश्न आणि पाककृतींसाठी Gemini सुरू करा.' : hi ? ' अन्य सवालों और व्यंजनों के लिए Gemini चालू करें।' : ' Turn on Gemini for general questions and cooking instructions.')}
+            </p>
           </div>
           {turns.map(({question, answer}, index) => <div ref={index === turns.length-1 ? latest : undefined} key={index + question} className="space-y-3">
             <div className="ml-auto max-w-[85%] w-fit bg-[#830E50] text-white px-4 py-2.5 rounded-2xl rounded-br-sm break-words">{question}</div>

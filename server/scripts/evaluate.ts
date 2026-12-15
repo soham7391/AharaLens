@@ -30,7 +30,7 @@ for (const declaredAllergies of [[], ['dairy'], ['gluten']]) {
   assert.ok(direct.every(a => a.labelLine === packet.backIngredientText));
 }
 
-const inputs = identifyIngredients(['Turmeric', 'Ginger', 'Mystery Polymer X-10']).map(ingredient => ({
+const inputs = identifyIngredients(['Turmeric', 'Fresh Ginger', 'Mystery Polymer X-10']).map(ingredient => ({
   ingredient, classicalRecord: retrieveClassicalDravya(ingredient.canonicalId),
 }));
 assert.deepEqual(inputs.map(i => Boolean(i.classicalRecord)), [true, true, false]);

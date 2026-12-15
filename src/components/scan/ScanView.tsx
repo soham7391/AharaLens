@@ -1,5 +1,8 @@
 import { samplesMr } from '../../i18n/reportMr';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { GuidedCamera } from './GuidedCamera';
+import { BarcodeLookup } from './BarcodeLookup';
+import { productUrl, type BarcodeProduct } from '../../utils/barcode';
 import {
   Camera,
   CheckSquare,
@@ -10,7 +13,6 @@ import {
   Square,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import { api } from '../../services/api';
@@ -51,7 +53,16 @@ export function ScanView({
   const [backImage, setBackImage] = useState<string | null>(null);
   const [productName, setProductName] = useState('');
   const [rawTextFallback, setRawTextFallback] = useState('');
-  const [sourceType, setSourceType] = useState<'camera_upload' | 'sample_preset' | 'manual_entry'>('manual_entry');
+  const [sourceType, setSourceType] = useState<ScanAnalysisReport['sourceType']>('manual_entry');
+  const [listing, setListing] = useState<BarcodeProduct>();
+  const review = useRef<HTMLElement>(null);
+  const typedList = useRef<HTMLTextAreaElement>(null);
+  function showReview() {
+    window.requestAnimationFrame(() => {
+      review.current?.focus({preventScroll:true});
+      review.current?.scrollIntoView({block:'start'});
+    });
+  }
 
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
@@ -72,15 +83,12 @@ export function ScanView({
 
   // Webcam capture modal state
   const [cameraTarget, setCameraTarget] = useState<LabelSlot | null>(null);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const [cameraReady, setCameraReady] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const cameraRequest = useRef(0);
+  const [panelCount, setPanelCount] = useState(1);
   const inputVersion = useRef(0);
   const resetReview = () => {
     inputVersion.current++;
-    if (sourceType === 'sample_preset') setProductName('');
+    if (sourceType === 'sample_preset' || sourceType === 'barcode') setProductName('');
+    setListing(undefined);
     setIngredients([]);
     setRawExtractedPreview('');
     setOcrModeUsed(undefined);
@@ -90,91 +98,8 @@ export function ScanView({
     setOcrWarningsEn([]);
     setOcrWarningsHi([]);
   };
-  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
-    videoRef.current = video;
-    if (video) video.srcObject = streamRef.current;
-  }, []);
-
   const frontInputRef = useRef<HTMLInputElement | null>(null);
   const backInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    return () => {
-      cameraRequest.current += 1;
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
-    };
-  }, []);
-
-  const stopCameraStream = () => {
-    cameraRequest.current += 1;
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setCameraTarget(null);
-    setCameraError(null);
-    setCameraReady(false);
-  };
-
-  const openWebcam = async (slot: LabelSlot) => {
-    stopCameraStream();
-    const request = cameraRequest.current;
-    setCameraTarget(slot);
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError(
-        language === 'mr' ? 'कॅमेरा उपलब्ध नाही. फोटो निवडा.' : isHi
-          ? 'इस ब्राउज़र में लाइव कैमरा उपलब्ध नहीं है। कृपया छवि अपलोड बटन का उपयोग करें।'
-          : 'Live camera preview is unavailable in this browser context. Please use Upload image instead.'
-      );
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false,
-      });
-      if (request !== cameraRequest.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-    } catch {
-      if (request !== cameraRequest.current) return;
-      setCameraError(
-        language === 'mr' ? 'कॅमेऱ्याची परवानगी मिळाली नाही.' : isHi
-          ? 'कैमरा अनुमति नहीं मिली। कृपया छवि अपलोड बटन से फोटो चुनें।'
-          : 'Camera permission was not granted. You can upload a saved label photo instead.'
-      );
-    }
-  };
-
-  const captureFromWebcam = () => {
-    const video = videoRef.current;
-    if (!cameraTarget || !video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-        !video.videoWidth || !video.videoHeight) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-    resetReview();
-    if (cameraTarget === 'front') {
-      setFrontImage(dataUrl);
-    } else {
-      setBackImage(dataUrl);
-    }
-    stopCameraStream();
-  };
 
   const handleFileUpload = (slot: LabelSlot, file?: File) => {
     if (!file) return;
@@ -183,7 +108,7 @@ export function ScanView({
       if (typeof reader.result === 'string') {
         resetReview();
         if (slot === 'front') setFrontImage(reader.result);
-        else setBackImage(reader.result);
+        else { setBackImage(reader.result); setPanelCount(1); }
         setErrorMsg(null);
       }
     };
@@ -216,6 +141,7 @@ export function ScanView({
         sampleId: opts.sampleId,
         frontImageBase64: opts.useUploadedOrText ? frontImage ?? undefined : undefined,
         backImageBase64: opts.useUploadedOrText ? backImage ?? undefined : undefined,
+        panelCount: opts.useUploadedOrText && backImage ? panelCount : undefined,
         rawTextFallback: opts.useUploadedOrText ? rawTextFallback : undefined,
         productNameHint: productName || undefined,
       });
@@ -229,14 +155,14 @@ export function ScanView({
       if (opts.sampleId) {
         setSourceType('sample_preset');
         setFrontImage(null);
-        setBackImage(null);
+        setBackImage(null); setPanelCount(1);
         const matchedSample = samples.find((s) => s.id === opts.sampleId);
         setRawTextFallback('');
         setProductName(
           language === 'mr' && matchedSample ? samplesMr[matchedSample.id]?.productName ?? response.detectedProductName : isHi && matchedSample ? matchedSample.productNameHi : response.detectedProductName
         );
       } else {
-        if ((sourceType === 'sample_preset' || !productName.trim()) && response.detectedProductName) {
+        if ((sourceType === 'sample_preset' || sourceType === 'barcode' || !productName.trim()) && response.detectedProductName) {
           setProductName(response.detectedProductName);
         }
         setSourceType(response.mode === 'live' ? 'camera_upload' : 'manual_entry');
@@ -248,6 +174,7 @@ export function ScanView({
       setOcrWarningsEn(response.warnings);
       setOcrWarningsHi(response.warningsHi);
       setOcrModeUsed(response.mode === 'manual' ? undefined : response.mode);
+      if (response.ingredients.length) showReview();
     } catch (err) {
       window.clearTimeout(stageTimer1);
       window.clearTimeout(stageTimer2);
@@ -318,7 +245,8 @@ export function ScanView({
       const report = await api.analyzeConfirmedIngredients({
         productName: productName.trim() || (language === 'mr' ? 'पाकीटबंद अन्न' : isHi ? 'पैकेटबंद उत्पाद' : 'Packaged Food Product'),
         confirmedIngredients: cleaned,
-        labelTranscript: rawExtractedPreview,
+        labelTranscript: listing ? undefined : rawExtractedPreview,
+        barcode: listing?.code,
         userConfirmed: true,
         language,
         sourceType,
@@ -344,20 +272,7 @@ export function ScanView({
     }
   };
 
-  const hasValidIngredients = ingredients.some((i) => i.rawText.trim().length > 0);
-
-  return (
-    <div className="space-y-8">
-      <div className="space-y-2 max-w-3xl">
-        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219]">
-          {strings.scan.title}
-        </h1>
-        <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
-          {strings.scan.subtitle}
-        </p>
-      </div>
-
-      {/* Sample Packaged Label Presets */}
+  const samplePanel = (
       <section className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4]/60 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-[#1F1219]">{strings.scan.samplesTitle}</h2>
@@ -396,7 +311,22 @@ export function ScanView({
           </p>
         )}
       </section>
+  );
 
+  const hasValidIngredients = ingredients.some((i) => i.rawText.trim().length > 0);
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-2 max-w-3xl">
+        <h1 className="font-display text-2xl md:text-3xl font-semibold text-[#1F1219]">
+          {strings.scan.title}
+        </h1>
+        <p className="text-sm md:text-[15px] text-[#4A3542] leading-relaxed">
+          {isGuest ? strings.scan.subtitle : language === 'mr' ? 'बारकोड स्कॅन करा. यादी नसल्यास घटक लिहा किंवा लेबलचा फोटो घ्या.' : isHi ? 'बारकोड स्कैन करें। सूची न मिले तो सामग्री लिखें या लेबल का फोटो लें।' : 'Scan the barcode first. If ingredients are missing, type them or use a label photo.'}
+        </p>
+      </div>
+
+      {isGuest && samplePanel}
       {isGuest ? (
         <section className="bg-gradient-to-br from-white via-[#FFF9FC] to-[#FCEBF4] rounded-2xl border border-[#EBC7DB] p-6 md:p-8 space-y-4">
           <div className="space-y-2 max-w-2xl">
@@ -423,11 +353,96 @@ export function ScanView({
       ) : (
       <>
       {/* Main Split: Upload / Capture & OCR Editor */}
+      <BarcodeLookup language={language} strings={strings.scan} disabled={ocrLoading || analyzing}
+        onPhoto={() => setCameraTarget('back')}
+        onUse={(item,action) => {
+          resetReview();
+          setFrontImage(null);
+          setBackImage(null);
+          setPanelCount(1);
+          setOcrProgress(0);
+          setRawTextFallback('');
+          setNewIngredientInput('');
+          setErrorMsg(null);
+          setProductName(item.name || item.brand || item.code);
+          if (action === 'type') {
+            typedList.current?.focus({preventScroll:true});
+            window.requestAnimationFrame(()=>typedList.current?.scrollIntoView({block:'center'}));
+            return;
+          }
+          if (action === 'photo') { setCameraTarget('back'); return; }
+          if (action === 'upload') {
+            if (backInputRef.current) backInputRef.current.value = '';
+            backInputRef.current?.click();
+            return;
+          }
+          setListing(item);
+          setSourceType('barcode');
+          setIngredients(item.entries.map((rawText,i) => ({
+            id: 'barcode-' + i, rawText, normalizedName: rawText, source: 'barcode',
+          })));
+          showReview();
+        }}/>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Image Capture + Raw Text */}
         <section className="lg:col-span-5 bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-5">
           {/* Front & Back Label Image Slots */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+            {/* Back / Ingredient Panel */}
+            <div className="p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FDF5F9] to-white space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#1F1219]">
+                    {strings.scan.backLabelTitle}
+                  </h3>
+                  <p className="text-xs text-[#634B59]">{strings.scan.backLabelHint}</p>
+                </div>
+                {backImage && (
+                  <button
+                    type="button"
+                    onClick={() => { resetReview(); setBackImage(null); setPanelCount(1); }}
+                    className="text-xs font-medium text-[#634B59] hover:text-[#881337] cursor-pointer"
+                  >
+                    {strings.scan.removeImage}
+                  </button>
+                )}
+              </div>
+
+              {backImage && (
+                <img
+                  src={backImage}
+                  alt="Uploaded ingredient panel"
+                  className="w-full h-36 object-contain rounded-lg border border-[#EBC7DB]"
+                />
+              )}
+
+              <input
+                ref={backInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleFileUpload('back', e.target.files?.[0])}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => backInputRef.current?.click()}
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{strings.scan.uploadBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraTarget('back')}
+                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{strings.scan.cameraBtn}</span>
+                </button>
+              </div>
+            </div>
+
             {/* Front Label */}
             <div className="p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FDF5F9] to-white space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -452,7 +467,7 @@ export function ScanView({
                 <img
                   src={frontImage}
                   alt="Uploaded front product label"
-                  className="w-full h-36 object-cover rounded-lg border border-[#EADCE5]"
+                  className="w-full h-36 object-contain rounded-lg border border-[#EADCE5]"
                 />
               )}
 
@@ -474,62 +489,7 @@ export function ScanView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => openWebcam('front')}
-                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>{strings.scan.cameraBtn}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Back / Ingredient Panel */}
-            <div className="p-4 rounded-xl border border-[#EBC7DB] bg-gradient-to-br from-[#FDF5F9] to-white space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-[#1F1219]">
-                    {strings.scan.backLabelTitle}
-                  </h3>
-                  <p className="text-xs text-[#634B59]">{strings.scan.backLabelHint}</p>
-                </div>
-                {backImage && (
-                  <button
-                    type="button"
-                    onClick={() => { resetReview(); setBackImage(null); }}
-                    className="text-xs font-medium text-[#634B59] hover:text-[#881337] cursor-pointer"
-                  >
-                    {strings.scan.removeImage}
-                  </button>
-                )}
-              </div>
-
-              {backImage && (
-                <img
-                  src={backImage}
-                  alt="Uploaded ingredient panel"
-                  className="w-full h-36 object-cover rounded-lg border border-[#EBC7DB]"
-                />
-              )}
-
-              <input
-                ref={backInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleFileUpload('back', e.target.files?.[0])}
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => backInputRef.current?.click()}
-                  className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{strings.scan.uploadBtn}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openWebcam('back')}
+                  onClick={() => setCameraTarget('front')}
                   className="min-h-[40px] px-3 py-2 text-xs font-medium bg-white hover:bg-[#FCEBF4] border border-[#DFC9D7] hover:border-[#A21464] text-[#1F1219] rounded-lg inline-flex items-center gap-1.5 transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
@@ -557,10 +517,11 @@ export function ScanView({
           {/* Optional Paste Text Fallback */}
           <div className="space-y-1.5">
             <label htmlFor="raw-ingredients-textarea" className="block text-xs font-semibold text-[#1F1219]">
-              {strings.scan.pasteTextLabel}
+              {language === 'mr' ? 'घटक लिहा किंवा पेस्ट करा (फोटो आवश्यक नाही)' : isHi ? 'सामग्री लिखें या पेस्ट करें (फोटो ज़रूरी नहीं)' : 'Type or paste ingredients (no photo needed)'}
             </label>
             <textarea
               id="raw-ingredients-textarea"
+              ref={typedList}
               rows={3}
               value={rawTextFallback}
               onChange={(e) => { resetReview(); setRawTextFallback(e.target.value); }}
@@ -580,7 +541,9 @@ export function ScanView({
             ) : (
               <FileSearch className="w-4 h-4" />
             )}
-            <span>{strings.scan.extractBtn}</span>
+            <span>{rawTextFallback.trim() && !frontImage && !backImage
+              ? language === 'mr' ? 'घटकांची यादी तपासा' : isHi ? 'सामग्री की समीक्षा करें' : 'Review typed ingredients'
+              : strings.scan.extractBtn}</span>
           </button>
 
           {/* OCR Progress Bar */}
@@ -601,7 +564,7 @@ export function ScanView({
         </section>
 
         {/* Right Column: Extracted Ingredient Review & Confirmation */}
-        <section className="lg:col-span-7 bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-5">
+        <section ref={review} tabIndex={-1} className="scroll-mt-24 lg:col-span-7 bg-gradient-to-br from-white via-[#FFFBFD] to-[#FCEBF4]/65 rounded-2xl border border-[#EBC7DB] p-5 md:p-6 space-y-5">
           <div className="space-y-1">
             <h2 className="font-display text-xl font-semibold text-[#1F1219]">
               {strings.scan.extractedTitle}
@@ -609,6 +572,14 @@ export function ScanView({
             <p className="text-xs md:text-sm text-[#4A3542]">{strings.scan.extractedSubtitle}</p>
           </div>
 
+          {listing && <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 space-y-2">
+            <a className="underline" href={productUrl(listing.code)} target="_blank" rel="noreferrer">Open Food Facts · {listing.code} · ODbL</a>
+            <p>{language === 'mr' ? 'पाकीट तपासा. गहाळ घटक आणि अॅलर्जीच्या सूचना खाली जोडा.' : isHi
+              ? 'पैकेट जाँचें। छूटी सामग्री और एलर्जी की सूचना नीचे जोड़ें।'
+              : 'Check the packet. Add missing ingredients and allergy notices below. Only the edited list will be analysed.'}</p>
+            {!!listing.allergens.length && <p>{language === 'mr' ? 'अॅलर्जी घटक' : isHi ? 'एलर्जी कारक' : 'Listed allergens'} · {listing.allergens.join(', ')}</p>}
+            {!!listing.traces.length && <p>{language === 'mr' ? 'संभाव्य अंश' : isHi ? 'संभावित अंश' : 'May contain'} · {listing.traces.join(', ')}</p>}
+          </div>}
           {ocrWarnings.length > 0 && (
             <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#EBD39C] text-xs text-[#78350F] space-y-1">
               {ocrWarnings.map((w, idx) => (
@@ -718,69 +689,26 @@ export function ScanView({
               className="w-full min-h-[48px] px-5 py-3 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:via-[#6D0B42] hover:to-[#8C1056] disabled:from-[#D8AFC6] disabled:via-[#D8AFC6] disabled:to-[#E2C2D4] text-white text-sm font-semibold rounded-xl shadow-sm shadow-[#830E50]/25 inline-flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 cursor-pointer disabled:cursor-not-allowed"
             >
               {analyzing && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{analyzing ? strings.scan.analyzingBtn : strings.scan.analyzeBtn}</span>
+              <span>{analyzing ? strings.scan.analyzingBtn : listing
+                ? language === 'mr' ? 'AyurParam सह विश्लेषण करा' : isHi ? 'AyurParam से विश्लेषण करें' : 'Analyze with AyurParam'
+                : strings.scan.analyzeBtn}</span>
             </button>
           </div>
         </section>
       </div>
 
-      {/* Camera Capture Modal */}
+      {samplePanel}
       {cameraTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={strings.scan.cameraModalTitle}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div className="bg-white rounded-2xl border border-[#EADCE5] max-w-lg w-full p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#1F1219]">
-                {strings.scan.cameraModalTitle}
-              </h3>
-              <button
-                type="button"
-                onClick={stopCameraStream}
-                aria-label={strings.scan.closeCamera}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#634B59] hover:bg-[#F5EBF1] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {cameraError ? (
-              <p className="text-sm text-[#881337] bg-[#FFF1F2] p-4 rounded-xl">{cameraError}</p>
-            ) : (
-              <video
-                ref={attachVideo}
-                autoPlay
-                playsInline
-                muted
-                onLoadedData={() => setCameraReady(true)}
-                className="w-full h-64 bg-black rounded-xl object-cover"
-              />
-            )}
-
-            <div className="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={stopCameraStream}
-                className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#634B59] hover:text-[#1F1219] rounded-xl cursor-pointer"
-              >
-                {strings.scan.closeCamera}
-              </button>
-              {!cameraError && (
-                <button
-                  type="button"
-                  onClick={captureFromWebcam}
-                  disabled={!cameraReady}
-                  className="min-h-[44px] px-5 py-2 bg-gradient-to-r from-[#6D0B42] via-[#830E50] to-[#A21464] hover:from-[#570834] hover:to-[#8C1056] text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
-                >
-                  {strings.scan.capturePhoto}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        <GuidedCamera slot={cameraTarget} strings={strings.scan} language={language}
+          onClose={() => setCameraTarget(null)}
+          onSave={(image, count) => {
+            resetReview();
+            if (cameraTarget === 'front') setFrontImage(image);
+            else { setBackImage(image); setPanelCount(count); }
+            setErrorMsg(null);
+            setCameraTarget(null);
+          }}
+        />
       )}
       </>
       )}

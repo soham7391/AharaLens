@@ -35,6 +35,8 @@ export const CONFIGURABLE_ALLERGEN_RULES: AllergenRuleConfig[] = [
       /\bmilk\b/i,
       /\bmilk\s*powder\b/i,
       /\bskimmed\s*milk\b/i,
+      /\bdairy\s+fat\b/i,
+      /\b(?:chhana|chhena|chhenna)\b/i,
       /\bmilk\s*solids\b/i,
       /\bwhey\b/i,
       /\bcasein(?:ate)?\b/i,
@@ -203,10 +205,89 @@ export const CONFIGURABLE_ALLERGEN_RULES: AllergenRuleConfig[] = [
   },
 ];
 
+const unspecifiedOrigin = {
+  vegan: 'unknown', vegetarian: 'unknown', jainFriendly: 'unknown',
+  containsAddedSugar: 'unknown', highSodium: 'unknown', containsCaffeine: 'unknown',
+} as const;
+
 const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   {
+    canonicalId: null,
+    patterns: [/^(?:(?:roasted|ground|soluble|instant)\s+)*chicory(?:\s+root)?(?:\s+(?:powder|extract))?\.?$/i, /^(?:चिकोरी|चिकरी|कासनी)(?: पाउडर)?$/],
+    displayName: 'Chicory', displayNameHi: 'चिकोरी', category: 'whole_food',
+    dietaryFlags: { containsCaffeine: 'unknown' },
+  },
+  {
+    canonicalId: null,
+    patterns: [/^rose\s+water$/i, /^गुलाब जल$/],
+    displayName: 'Rose water', displayNameHi: 'गुलाब जल',
+    category: 'whole_food', dietaryFlags: unspecifiedOrigin,
+  },
+  {
+    canonicalId: null,
+    patterns: [/^mango\s+(?:compound|preparation)$/i],
+    displayName: 'Mango preparation', displayNameHi: 'आम का मिश्रण',
+    category: 'modern_additive', dietaryFlags: unspecifiedOrigin,
+  },
+  {
+    canonicalId: null,
+    patterns: [/^iodidized\s+salt$/i],
+    displayName: 'Salt (check spelling)', displayNameHi: 'नमक (वर्तनी जाँचें)',
+    category: 'whole_food', dietaryFlags: { ...unspecifiedOrigin, highSodium: 'yes' },
+  },
+  {
+    canonicalId: null,
+    patterns: [/^(?:saffron|kesar|केसर)$/i],
+    displayName: 'Saffron', displayNameHi: 'केसर', category: 'botanical_spice',
+  },
+  {
+    canonicalId: null,
+    patterns: [/^(?:besan|gram flour|chickpea flour|बेसन)$/i],
+    displayName: 'Gram flour', displayNameHi: 'बेसन', category: 'whole_food',
+  },
+  {
+    canonicalId: null,
+    patterns: [/^(?:active|starter|live) cultures?$/i],
+    displayName: 'Food culture', displayNameHi: 'खाद्य कल्चर',
+    category: 'modern_additive', dietaryFlags: unspecifiedOrigin,
+  },
+  {
+    canonicalId: null,
+    patterns: [/^(?:(?:purified|filtered|drinking|potable|added|mineral)\s+)?water$/i, /^पानी$/],
+    displayName: 'Water', displayNameHi: 'पानी', category: 'whole_food',
+  },
+  {
+    canonicalId: null,
+    patterns: [/^(?:natural\s+|unsweetened\s+)?cocoa\s+(?:solids?|mass|powder|liquor|nibs?)$/i],
+    displayName: 'Cocoa solids / powder', displayNameHi: 'कोको ठोस / पाउडर',
+    category: 'whole_food', dietaryFlags: { containsCaffeine: 'unknown' },
+  },
+  {
+    canonicalId: null,
+    patterns: [/^cocoa\s+butter$/i],
+    displayName: 'Cocoa butter', displayNameHi: 'कोको बटर',
+    category: 'sweetener_fat', dietaryFlags: { containsCaffeine: 'unknown' },
+  },
+  {
+    canonicalId: null,
+    patterns: [/\b(?:beta[- ]?galactosidase|lactase)\b/i, /β[- ]?galactosidase\b/i],
+    displayName: 'Lactase enzyme', displayNameHi: 'लैक्टेज एंजाइम',
+    category: 'modern_additive', dietaryFlags: unspecifiedOrigin,
+  },
+  {
+    canonicalId: null,
+    patterns: [
+      /^(?:ins|e)\s*[-:]?\s*(?:322|476)$/i,
+      /^emulsifiers?\s*[:(\[]\s*(?:\d{3}(?:[a-z]|\(i{1,3}\))?\s*,\s*)*\d{3}(?:[a-z]|\(i{1,3}\))?\s*[)\]]$/i,
+      /^emulsifiers?\s*[:(\[]?\s*(?:(?:ins|e)\s*)?(?:322|476)(?:\s*[,/&]\s*(?:(?:ins|e)\s*)?(?:322|476))*\s*[)\]]?$/i,
+      /^(?:sunflower\s+)?lecithins?$/i,
+    ],
+    displayName: 'Emulsifier', displayNameHi: 'इमल्सीफायर',
+    category: 'modern_additive', dietaryFlags: unspecifiedOrigin,
+  },
+  {
     canonicalId: 'haridra',
-    patterns: [/\bturmeric\b/i, /\bhaldi\b/i, /\bharidra\b/i, /\bcurcuma\b/i, /\bcurcumin\b/i],
+    patterns: [/\bturmeric\b/i, /\bhaldi\b/i, /\bharidra\b/i, /\bcurcuma\b/i, /\bcurcumin\b/i, /^(?:हल्दी|हळद)(?: पाउडर| पावडर)?$/],
     displayName: 'Turmeric (Haridra)',
     displayNameHi: 'हल्दी (हरिद्रा)',
     sanskritName: 'Haridra',
@@ -225,8 +306,15 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
     category: 'botanical_spice',
   },
   {
+    canonicalId: null,
+    patterns: [/\bginger\b/i, /^zingiber(?: officinale)?$/i],
+    excludeIfMatches: [/\b(?:fresh|dry|dried)\s*ginger\b/i, /\bginger\s*powder\b/i, /\b(?:shunthi|sonth|ardraka|adrak)\b/i],
+    displayName: 'Ginger (confirm fresh or dry)', displayNameHi: 'अदरक (ताज़ा या सूखा जाँचें)',
+    category: 'botanical_spice',
+  },
+  {
     canonicalId: 'ardraka',
-    patterns: [/\bginger\b/i, /\bardraka\b/i, /\badrak\b/i, /\bzingiber\b/i],
+    patterns: [/\bfresh\s+ginger\b/i, /\bardraka\b/i, /\badrak\b/i],
     excludeIfMatches: [/\bdry\s*ginger\b/i, /\bdried\s*ginger\b/i, /\bginger\s*powder\b/i],
     displayName: 'Ginger (Ardraka)',
     displayNameHi: 'अदरक (आर्द्रक)',
@@ -237,7 +325,7 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   },
   {
     canonicalId: 'jeeraka',
-    patterns: [/\bcumin\b/i, /\bjeera\b/i, /\bjeeraka\b/i, /\bcuminum\b/i],
+    patterns: [/\bcumin\b/i, /\bjeera\b/i, /\bjeeraka\b/i, /\bcuminum\b/i, /^(?:जीरा|जिरे)(?: पाउडर| पावडर)?$/],
     displayName: 'Cumin (Jeeraka)',
     displayNameHi: 'जीरा (जीरक)',
     sanskritName: 'Jeeraka',
@@ -257,7 +345,7 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   },
   {
     canonicalId: 'ela',
-    patterns: [/\bcardamom\b/i, /\belaichi\b/i, /\bela\b/i, /\belettaria\b/i],
+    patterns: [/\bcardamom\b/i, /\belaichi\b/i, /\bela\b/i, /\belettaria\b/i, /^(?:हरी इलायची|हिरवी वेलची)$/],
     displayName: 'Green Cardamom (Ela)',
     displayNameHi: 'छोटी इलायची (एला)',
     sanskritName: 'Ela',
@@ -347,10 +435,10 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   },
   {
     canonicalId: 'sharkara',
-    patterns: [/\bcane\s*sugar\b/i, /\bsharkara\b/i, /\bmishri\b/i, /\bsugar\b/i],
+    patterns: [/\bcane\s*sugar\b/i, /\bsharkara\b/i, /\bmishri\b/i, /\bsugar\b/i, /^(?:चीनी|साखर|शर्करा)$/],
     excludeIfMatches: [/\bcorn\s*syrup\b/i, /\bglucose\s*syrup\b/i, /\binvert\s*sugar\b/i],
-    displayName: 'Cane Sugar (Sharkara)',
-    displayNameHi: 'शर्करा / गन्ने की चीनी',
+    displayName: 'Sugar (Sharkara)',
+    displayNameHi: 'शर्करा / चीनी',
     sanskritName: 'Sharkara',
     sanskritNameHi: 'शर्करा',
     category: 'sweetener_fat',
@@ -476,6 +564,8 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
       /\bcasein(?:ate)?\b/i,
       /\bpaneer\b/i,
       /\bkhoya\b/i,
+      /\bdairy\s+fat\b/i,
+      /\b(?:chhana|chhena|chhenna)\b/i,
       /\bmawa\b/i,
       /\bcurd\b/i,
       /\bdahi\b/i,
@@ -508,7 +598,7 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   },
   {
     canonicalId: null,
-    patterns: [/\bsoya?\b/i, /\bsoybean\b/i, /\bsoy\s*lecithin\b/i, /\bsoya\s*lecithin\b/i, /\bins\s*322\b/i],
+    patterns: [/\bsoya?\b/i, /\bsoybean\b/i, /\bsoy\s*lecithin\b/i, /\bsoya\s*lecithin\b/i],
     excludeIfMatches: [/\bsoy\s*milk\b/i, /\bsoya\s*milk\b/i],
     displayName: 'Soy / Soy Derivative',
     displayNameHi: 'सोया / सोया घटक',
@@ -568,7 +658,7 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   },
   {
     canonicalId: null,
-    patterns: [/\bedible\s*salt\b/i, /\biodised\s*salt\b/i, /\bcommon\s*salt\b/i, /\bsea\s*salt\b/i],
+    patterns: [/^salt$/i, /\bedible\s*salt\b/i, /\biodi[sz]ed\s*salt\b/i, /\bcommon\s*salt\b/i, /\bsea\s*salt\b/i],
     displayName: 'Edible / Common Salt',
     displayNameHi: 'सामान्य नमक',
     category: 'whole_food',
@@ -585,7 +675,7 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   },
   {
     canonicalId: null,
-    patterns: [/\bglucose\s*syrup\b/i, /\bcorn\s*syrup\b/i, /\binvert\s*sugar\b/i, /\bsucrose\b/i],
+    patterns: [/\bliquid\s+glucose\b/i, /\bglucose\s*syrup\b/i, /\bcorn\s*syrup\b/i, /\binvert\s*sugar\b/i, /\bsucrose\b/i],
     displayName: 'Refined Syrup / Industrial Sweetener',
     displayNameHi: 'रिफाइंड सिरप / औद्योगिक मिठास',
     category: 'modern_additive',
@@ -619,13 +709,15 @@ const INGREDIENT_SYNONYMS: SynonymEntry[] = [
   {
     canonicalId: null,
     patterns: [
-      /\bpreservative\b/i,
+      /\bpreservatives?\b/i,
+      /\bacidity\s+regulators?\b/i,
+      /\braising\s+agents?\b/i,
+      /\bsweeteners?\b/i,
       /\bemulsifier\b/i,
-      /\bstabilizer\b/i,
+      /\bstabili[sz]ers?\b/i,
       /\bflavouring\b/i,
       /\bflavoring\b/i,
-      /\bcolour\b/i,
-      /\bcolor\b/i,
+      /\bcolou?rs?\b/i,
       /\bins\s*\d+/i,
       /\be\s*\d{3}\b/i,
       /\bxanthan\b/i,

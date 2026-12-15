@@ -21,6 +21,9 @@ import type {
 } from '../../types/ayurveda';
 import { validateSafeHttpUrl } from '../../utils/evidencePassport';
 import { AnalysisSummarySection } from './AnalysisSummarySection';
+import { ReportExport } from './ReportExport';
+import { alternativeText } from '../../data/foodAlternatives';
+import { productUrl } from '../../utils/barcode';
 import { IndianVoiceButton } from '../common/IndianVoiceButton';
 import { completeLabelEntry } from '../../data/labelExplanations';
 import { IngredientEvidencePassportCard } from './IngredientEvidencePassportCard';
@@ -98,6 +101,7 @@ export function ResultsView({
     );
   }
 
+  const alternative = alternativeText(report, language);
   const formatTimestamp = (iso: string) => {
     try {
       return new Intl.DateTimeFormat(language === 'mr' ? 'mr-IN' : isHi ? 'hi-IN' : 'en-US', {
@@ -206,6 +210,11 @@ export function ResultsView({
           </button>
         </header>
 
+        <ReportExport key={report.id + language} report={report} language={language} timestamp={formatTimestamp(report.createdAt)} />
+        {report.sourceType === 'barcode' && report.barcode && <p className="text-sm text-[#634B59]">
+          {language === 'mr' ? 'पाकिटाशी तपासलेली डेटाबेस नोंद' : isHi ? 'डेटाबेस से मिली सूची' : 'Reviewed database entry'} ·{' '}
+          <a className="underline" href={productUrl(report.barcode)} target="_blank" rel="noreferrer">Open Food Facts · {report.barcode} · ODbL</a>
+        </p>}
         <AnalysisSummarySection report={report} language={language} strings={strings} />
         <details className="rounded-2xl bg-[#FAF5F8] border border-[#EBC7DB] p-4 text-sm text-[#4A3542]">
           <summary className="cursor-pointer font-semibold text-[#6D0B42]">
@@ -216,11 +225,14 @@ export function ResultsView({
               [language === 'mr' ? 'मॉडेलचे निकाल' : isHi ? 'लाइव मॉडल के परिणाम' : 'Live model results', liveCount + ' / ' + insights.length],
               [language === 'mr' ? 'वेगळे संदर्भ' : isHi ? 'अलग स्रोत' : 'Distinct references', uniqueSources.length],
               [language === 'mr' ? 'न दाखवलेले दावे' : isHi ? 'रोके गए दावे' : 'Claims withheld', withheld],
-              [language === 'mr' ? 'सर्व्हरवरील विश्लेषण' : isHi ? 'सर्वर का समय' : 'Server analysis', elapsed == null ? '—' : elapsed + ' ms'],
+              [language === 'mr' ? 'सर्व्हरवरील विश्लेषण' : isHi ? 'सर्वर का समय' : 'Server analysis', elapsed == null ? '—' : new Intl.NumberFormat(language, {style:'unit', unit:'second', maximumFractionDigits:2}).format(elapsed / 1000)],
             ].map(([label, value]) => <div key={label}>
               <dt className="text-xs">{label}</dt><dd className="font-semibold text-lg">{value}</dd>
             </div>)}
           </dl>
+          {liveCount > 0 && <p className="text-xs mt-2 break-words">
+            {language === 'mr' ? 'आयुरपरमने तपासलेले घटक' : isHi ? 'आयुरपरम ने इनकी जाँच की' : 'AyurParam reviewed'} · {insights.filter(i => i.inferenceMode === 'live-ayurparam').map(i => i.ingredient.rawInput).join(', ')}
+          </p>}
           <p className="text-xs mt-2">{language === 'mr' ? 'वेळेत फोटो वाचनाचा समावेश नाही.' : isHi ? 'समय में OCR शामिल नहीं है। स्रोतों की गिनती सत्यापन नहीं है।' : 'Timing excludes OCR. Reference counts include unverified sources. Live results may be cached.'}</p>
         </details>
 
@@ -299,6 +311,16 @@ export function ResultsView({
           </div>
         </div>
       </section>
+
+      {alternative && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950 space-y-2">
+          <h2 className="flex items-center gap-2 font-display font-semibold text-lg">
+            <Leaf className="size-5" aria-hidden />{alternative.title}
+          </h2>
+          <p className="text-sm leading-relaxed">{alternative.idea}</p>
+          <p className="text-xs leading-relaxed text-emerald-800">{alternative.note}</p>
+        </section>
+      )}
 
       {/* 3. Ingredient Evidence Passports */}
       <section className="space-y-4">

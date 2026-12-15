@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../.local-ayurparam";
 
 @layer base {
   :root {
@@ -36,4 +37,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.scan-print { display: none; }
+@media print {
+  body:has(> .scan-print) > :not(.scan-print) { display: none !important; }
+  body:has(> .scan-print), html:has(.scan-print) { overflow: visible; height: auto; background: white; }
+  .scan-print { display: block; color: #261822; font: 11pt/1.5 system-ui; overflow-wrap: anywhere; }
+  .scan-print :is(h1,h2) { color: #830e50; font-weight: bold; break-after: avoid; }
+  .scan-print h1 { font-size: 22pt; }
+  .scan-print h2 { font-size: 15pt; margin-top: 16pt; }
+  .scan-print :is(p,section) { white-space: pre-line; margin: 8pt 0; break-inside: avoid; }
 }

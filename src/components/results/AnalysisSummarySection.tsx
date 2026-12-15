@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, ClipboardList, CloudSun, ShieldAlert } from 'lucide-react';
 import type { AppStrings } from '../../i18n/translations';
 import type { Language, ScanAnalysisReport } from '../../types/ayurveda';
-import { buildReportSummaryOverview } from '../../utils/evidencePassport';
+import { buildReportSummaryOverview, withheldExplanation } from '../../utils/evidencePassport';
 
 interface AnalysisSummarySectionProps {
   report: ScanAnalysisReport;
@@ -16,7 +16,10 @@ export function AnalysisSummarySection({
 }: AnalysisSummarySectionProps) {
   const isHi = language === 'hi';
   const overview = buildReportSummaryOverview(report);
-  const uncertainties = isHi ? overview.ocrUncertaintiesHi : overview.ocrUncertainties;
+  // Older saved reports mixed model decisions into OCR warnings.
+  const uncertainties = (isHi ? overview.ocrUncertaintiesHi : overview.ocrUncertainties)
+    .filter(text => !/^\d+ (model-generated statement\(s\) lacked valid evidence IDs|मॉडल कथन वैध स्रोत ID)/.test(text));
+  const missing = report.ingredientInsights.filter(i => !i.ingredient.isCrossContactStatement && i.ingredient.category === 'unrecognized');
   const unverifiedOrUnknownTotal =
     overview.demoUnverifiedIngredientCount + overview.unknownOrNoReferenceCount;
 
@@ -28,7 +31,7 @@ export function AnalysisSummarySection({
       : strings.results.summaryWeatherUnavailable;
 
   const ocrModeLabel =
-    overview.ocrModeUsed === 'live'
+    overview.ocrModeUsed === 'barcode' ? 'Open Food Facts' : overview.ocrModeUsed === 'live'
       ? language === 'mr' ? 'फोटोमधील मजकूर' : isHi
         ? 'लाइव OCR'
         : 'Live OCR'
@@ -53,7 +56,9 @@ export function AnalysisSummarySection({
             {strings.results.analysisSummaryTitle}
           </h2>
           <p className="text-xs text-[#634B59] mt-0.5 leading-relaxed">
-            {strings.results.analysisSummarySubtitle}
+            {language === 'mr' ? 'घटक ओळखणे आणि त्याचा आयुर्वेदिक संदर्भ पडताळणे या दोन स्वतंत्र तपासण्या आहेत.' : isHi
+              ? 'घटक पहचानना और उसके आयुर्वेदिक स्रोत की पुष्टि करना दो अलग जाँच हैं।'
+              : 'An ingredient can be recognized by name even when it has no verified Ayurvedic reference.'}
           </p>
         </div>
       </div>
@@ -64,8 +69,9 @@ export function AnalysisSummarySection({
             {strings.results.summaryRecognizedLabel}
           </p>
           <p className="text-lg font-semibold text-[#1F1219] font-mono-tabular">
-            {overview.recognizedIngredientCount} / {overview.totalSubmittedCount}
+            {overview.recognizedIngredientCount} / {overview.totalSubmittedCount - overview.crossContactNoticeCount}
           </p>
+          {missing.length > 0 && <p className="text-xs break-words">{language === 'mr' ? 'ओळख पटली नाही' : isHi ? 'पहचान नहीं हुई' : 'Unrecognized'} · {missing.map(i => i.ingredient.rawInput).join(', ')}</p>}
           {overview.crossContactNoticeCount > 0 && (
             <p className="text-[11px] text-[#634B59]">
               {language === 'mr' ? `${overview.crossContactNoticeCount} संपर्काच्या सूचना स्वतंत्रपणे तपासल्या` : isHi
@@ -100,7 +106,7 @@ export function AnalysisSummarySection({
           <p className="text-[11px] text-[#634B59]">
             {language === 'mr' ? `पडताळणी बाकी ${overview.demoUnverifiedIngredientCount} · संदर्भ नाही ${overview.unknownOrNoReferenceCount}` : isHi
               ? `डेमो/असत्यापित: ${overview.demoUnverifiedIngredientCount} · अज्ञात/संदर्भ नहीं: ${overview.unknownOrNoReferenceCount}`
-              : `Demo-unverified: ${overview.demoUnverifiedIngredientCount} · No ref/unknown: ${overview.unknownOrNoReferenceCount}`}
+              : `Pending review: ${overview.demoUnverifiedIngredientCount} · No classical record: ${overview.unknownOrNoReferenceCount}`}
           </p>
         </div>
 
@@ -163,12 +169,12 @@ export function AnalysisSummarySection({
 
         <div className="rounded-xl bg-white border border-[#F0DCE8] p-3.5 space-y-1">
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#634B59]">
-            <span>{strings.results.summaryOcrUncertaintiesLabel}</span>
+            <span>{overview.ocrModeUsed === 'barcode' ? (language === 'mr' ? 'डेटाबेस' : isHi ? 'डेटाबेस' : 'Product database') : strings.results.summaryOcrUncertaintiesLabel}</span>
             <span className="text-[#830E50]">{ocrModeLabel}</span>
           </div>
           {uncertainties.length === 0 ? (
             <p className="text-xs text-[#4A3542] leading-relaxed">
-              {strings.results.summaryNoUncertainties}
+              {overview.ocrModeUsed === 'barcode' ? (language === 'mr' ? 'पाकिटावरील माहिती तपासा.' : isHi ? 'पैकेट पर जानकारी जाँचें।' : 'Check the ingredients and allergy notices on your packet.') : strings.results.summaryNoUncertainties}
             </p>
           ) : (
             <ul className="space-y-1 text-xs text-[#78350F] list-disc pl-4">
@@ -181,6 +187,10 @@ export function AnalysisSummarySection({
           )}
         </div>
       </div>
+      {report.ingredientInsights.map((item, index) => item.withheldClaimsCount > 0 &&
+        <p className="text-xs text-[#78350F] break-words" key={index}>
+          <strong>{item.ingredient.rawInput}</strong> · {withheldExplanation(item.withheldCategories, language)}
+        </p>)}
     </section>
   );
 }

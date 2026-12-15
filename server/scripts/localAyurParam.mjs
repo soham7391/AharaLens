@@ -21,10 +21,19 @@ await once(probe, 'listening');
 const port = String(probe.address().port);
 await new Promise(resolve => probe.close(resolve));
 const url = 'http://127.0.0.1:' + port;
-const server = spawn(runtime, ['-m', model, '--host', '127.0.0.1', '--port', port,
-  '-c', '2048', '-np', '1', '-t', '6', '--no-webui', '--log-disable'],
-  { windowsHide: true, stdio: 'inherit' });
-let child;
+function startupFailure(error) {
+  console.error('Local AyurParam could not start (' + error.code + '). Check runtime permissions, Windows Application Control and installed dependencies.');
+  process.exit(1);
+}
+let server, child;
+try {
+  server = spawn(runtime, ['-m', model, '--host', '127.0.0.1', '--port', port,
+    '-c', '2048', '-np', '1', '-t', '6', '--no-webui', '--log-disable'],
+    { windowsHide: true, stdio: 'inherit' });
+  server.once('error', startupFailure);
+} catch (error) {
+  startupFailure(error);
+}
 function stop() {
   child?.kill();
   server.kill();
